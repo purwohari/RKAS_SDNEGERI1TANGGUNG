@@ -1,0 +1,2578 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi RKAS - SD Negeri 1 Tanggung</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS CDN (Untuk fitur ekspor XLSX) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        /* Custom scrollbar for wide tables */
+        .rkas-table-container::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .rkas-table-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .rkas-table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .rkas-table-container::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* --- STREAMING_CHUNK: Mengonfigurasi gaya cetak dokumen... --- */
+        @media print {
+            /* Sembunyikan elemen antarmuka yang tidak diperlukan */
+            header, aside, #toastNotification, .flex-col.lg\:flex-row, .bg-indigo-50, .bg-white.p-4.rounded-xl, .sticky.right-0, tfoot td:last-child {
+                display: none !important;
+            }
+            body {
+                background-color: #fff !important;
+                color: #000 !important;
+            }
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+            }
+            #tab-penganggaran {
+                display: block !important;
+                width: 100% !important;
+            }
+            .rkas-table-container {
+                overflow: visible !important;
+                width: 100% !important;
+            }
+            table {
+                width: 100% !important;
+                border: 1px solid #000 !important;
+                font-size: 7px !important;
+                table-layout: auto !important;
+            }
+            th, td {
+                padding: 2px 3px !important;
+                border: 1px solid #000 !important;
+                color: #000 !important;
+                background-color: transparent !important;
+                background: none !important;
+            }
+            thead tr, .bg-indigo-950, .bg-indigo-900, .bg-indigo-850 {
+                background-color: #f1f5f9 !important;
+                color: #000 !important;
+            }
+            @page {
+                size: A3 landscape;
+                margin: 0.5cm;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-indigo-900 text-white shadow-md px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-400 p-2 rounded-lg text-indigo-950 font-bold">
+                <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight">SD NEGERI 1 TANGGUNG</h1>
+                <p class="text-xs text-indigo-200">Sistem Informasi Penyusunan Rencana Kegiatan dan Anggaran Sekolah (RKAS)</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3 bg-indigo-850/50 px-4 py-2 rounded-lg text-sm border border-indigo-700/50">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="font-medium text-slate-200" id="currentYearDisplay">Tahun Anggaran: 2026</span>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="flex flex-1 flex-col md:flex-row">
+        
+        <aside class="w-full md:w-64 bg-white border-r border-slate-200 p-4 flex flex-col justify-between">
+            <div class="space-y-1">
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-2">Menu Utama</p>
+                
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg bg-indigo-50 text-indigo-700 transition-colors">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    Dashboard
+                </button>
+                
+                <button onclick="switchTab('sekolah')" id="nav-sekolah" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+                    <i data-lucide="school" class="w-5 h-5"></i>
+                    Profil Sekolah
+                </button>
+                
+                <button onclick="switchTab('penganggaran')" id="nav-penganggaran" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+                    <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    Penganggaran (Draft)
+                </button>
+                
+                <button onclick="switchTab('penatausahaan')" id="nav-penatausahaan" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+                    <i data-lucide="receipt" class="w-5 h-5"></i>
+                    Penatausahaan (SPJ)
+                </button>
+
+                <!-- NEW TAB: REKAPAN -->
+                <button onclick="switchTab('rekapan')" id="nav-rekapan" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+                    <i data-lucide="pie-chart" class="w-5 h-5"></i>
+                    Rekapan Anggaran
+                </button>
+                
+                <button onclick="switchTab('pengaturan')" id="nav-pengaturan" class="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                    Pengaturan
+                </button>
+            </div>
+
+            <div class="mt-8 pt-4 border-t border-slate-100 text-center text-xs text-slate-400">
+                <p class="font-semibold text-slate-500">Aplikasi RKAS v1.3</p>
+                <p>© 2026 SDN 1 Tanggung</p>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="flex-1 p-6 overflow-x-hidden">
+            
+            <!-- NOTIFICATION TOAST -->
+            <div id="toastNotification" class="hidden fixed bottom-5 right-5 z-50 bg-slate-950 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 transform translate-y-2 transition-all duration-300">
+                <i data-lucide="info" class="text-amber-400 w-5 h-5"></i>
+                <span id="toastText" class="text-sm font-medium">Notifikasi sukses!</span>
+            </div>
+
+            <!-- TAB 1: DASHBOARD -->
+            <section id="tab-dashboard" class="space-y-6">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold tracking-tight text-slate-900">Dashboard Analisis RKAS</h2>
+                        <p class="text-sm text-slate-500">Ringkasan kondisi pagu anggaran, pemenuhan Rencana Kegiatan, dan Realisasi SPJ.</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="resetDataDefault()" class="bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 border border-slate-300">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Set Default Mock Data
+                        </button>
+                        <button onclick="exportData()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> Backup / Ekspor JSON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CARDS STATUS -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3.5 bg-blue-50 text-blue-600 rounded-xl">
+                            <i data-lucide="wallet" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Pagu Anggaran (BOS)</p>
+                            <p class="text-xl font-bold text-slate-900" id="dashPagu">Rp0</p>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3.5 bg-indigo-50 text-indigo-600 rounded-xl">
+                            <i data-lucide="clipboard-check" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Terencana (RKAS)</p>
+                            <p class="text-xl font-bold text-slate-900" id="dashRencana">Rp0</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3.5 bg-emerald-50 text-emerald-600 rounded-xl">
+                            <i data-lucide="check-circle" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Sisa Pagu Belum Dianggarkan</p>
+                            <p class="text-xl font-bold text-slate-900" id="dashSisa">Rp0</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+                        <div class="p-3.5 bg-amber-50 text-amber-600 rounded-xl">
+                            <i data-lucide="badge-percent" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Persentase Realisasi SPJ</p>
+                            <p class="text-xl font-bold text-slate-900" id="dashRealisasiPersen">0%</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAHAP I & II PLOTS & ALOKASI BULANAN -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-slate-800 mb-1">Rasio Pembagian Tahap</h3>
+                            <p class="text-xs text-slate-400 mb-6">Porsi alokasi dana Tahap I (Jan-Jun) vs Tahap II (Jul-Des)</p>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-xs font-semibold mb-1">
+                                        <span class="text-indigo-600">Tahap I (Januari - Juni)</span>
+                                        <span id="dashTahap1Val">Rp0 (0%)</span>
+                                    </div>
+                                    <div class="w-full bg-slate-100 rounded-full h-3">
+                                        <div id="dashTahap1Bar" class="bg-indigo-600 h-3 rounded-full" style="width: 0%"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-xs font-semibold mb-1">
+                                        <span class="text-orange-600">Tahap II (Juli - Desember)</span>
+                                        <span id="dashTahap2Val">Rp0 (0%)</span>
+                                    </div>
+                                    <div class="w-full bg-slate-100 rounded-full h-3">
+                                        <div id="dashTahap2Bar" class="bg-orange-500 h-3 rounded-full" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-400 flex items-center gap-1">
+                            <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-amber-500"></i>
+                            Penyaluran reguler idealnya seimbang 50% : 50% atau sesuai juknis BOS.
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2">
+                        <div class="flex justify-between items-center mb-6">
+                            <div>
+                                <h3 class="font-bold text-slate-800 mb-1">Penyebaran Alokasi Bulanan</h3>
+                                <p class="text-xs text-slate-400">Total nominal rencana belanja per bulan berjalan.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-12 gap-2 h-44 items-end" id="monthlyChartContainer">
+                            <!-- Bars rendered dynamically -->
+                        </div>
+                        <div class="grid grid-cols-12 gap-2 mt-2 text-[10px] font-semibold text-slate-400 text-center">
+                            <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>Mei</span><span>Jun</span><span>Jul</span><span>Agu</span><span>Sep</span><span>Okt</span><span>Nov</span><span>Des</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ALOKASI PROGRAM TERBESAR -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 mb-4">Program Kegiatan Terbesar (Top Priority)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs font-bold uppercase">
+                                <tr>
+                                    <th class="p-3">Program Kegiatan</th>
+                                    <th class="p-3">Jumlah Uraian</th>
+                                    <th class="p-3">Total Anggaran</th>
+                                    <th class="p-3">Jan - Jun (Tahap I)</th>
+                                    <th class="p-3">Jul - Des (Tahap II)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashProgramSummary" class="divide-y divide-slate-100">
+                                <tr>
+                                    <td colspan="5" class="p-4 text-center text-slate-400">Belum ada data program yang terinput.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: PROFIL SEKOLAH -->
+            <section id="tab-sekolah" class="hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-slate-900">Identitas Sekolah & Pagu Dana</h2>
+                    <p class="text-sm text-slate-500">Atur profil dasar sekolah, tahun anggaran, dan batas pagu anggaran tahunan.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Form Identitas -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 space-y-4">
+                        <h3 class="font-bold text-slate-800 border-b pb-2">Informasi Umum</h3>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Nama Sekolah</label>
+                                <input type="text" id="profNama" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="SD Negeri 1 Tanggung">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Tahun Anggaran</label>
+                                <!-- YEAR FORM AUTO-SYNC -->
+                                <input type="text" id="profTahunAnggaran" oninput="updateHeaderYearDirect(this.value)" class="w-full px-3 py-2 border border-amber-300 bg-amber-50/50 rounded-lg text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500" value="2026">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">NPSN</label>
+                                <input type="text" id="profNpsn" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="20310293">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Kepala Sekolah</label>
+                                <input type="text" id="profKepsek" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="Sri Hartati, S.Pd.">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">NIP Kepala Sekolah</label>
+                                <input type="text" id="profNipKepsek" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="19750412 199903 2 001">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Bendahara BOS</label>
+                                <input type="text" id="profBendahara" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="Budi Setiawan, S.E.">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">NIP Bendahara</label>
+                                <input type="text" id="profNipBendahara" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="19871105 201201 1 002">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Alamat Lengkap</label>
+                                <input type="text" id="profAlamat" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="Jl. Merdeka No. 45, Tanggung, Kec. Grobogan, Jawa Tengah">
+                            </div>
+                        </div>
+
+                        <div class="pt-4 flex justify-end">
+                            <button onclick="saveProfile()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm px-4 py-2.5 rounded-lg flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="save" class="w-4 h-4"></i> Simpan Profil & Tahun
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Pagu Anggaran -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-slate-800 border-b pb-2">Pagu Dana BOS <span class="headerYearLabel">2026</span></h3>
+                            
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Jumlah Peserta Didik (Siswa)</label>
+                                <input type="number" id="paguSiswa" oninput="recalculatePagu()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="240">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Satuan Biaya per Siswa (Rp/Tahun)</label>
+                                <input type="number" id="paguSatuan" oninput="recalculatePagu()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="950000">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Tambahan BOS Afirmasi/Kinerja (Rp)</label>
+                                <input type="number" id="paguTambahan" oninput="recalculatePagu()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" value="0">
+                            </div>
+
+                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-150 space-y-2 mt-4">
+                                <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">Kalkulasi Total Pagu</p>
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="text-slate-600">Reguler (Siswa x Biaya)</span>
+                                    <span class="font-semibold text-slate-800" id="paguRegulerDisplay">Rp228.000.000</span>
+                                </div>
+                                <div class="flex justify-between items-center text-sm border-b pb-2">
+                                    <span class="text-slate-600">Kinerja/Afirmasi</span>
+                                    <span class="font-semibold text-slate-800" id="paguKinerjaDisplay">Rp0</span>
+                                </div>
+                                <div class="flex justify-between items-center text-base pt-1 font-bold">
+                                    <span class="text-indigo-900">Total Pagu BOS</span>
+                                    <span class="text-indigo-700" id="paguTotalDisplay">Rp228.000.000</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-6">
+                            <button onclick="savePagu()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm px-4 py-2.5 rounded-lg flex justify-center items-center gap-1.5 shadow-sm">
+                                <i data-lucide="check" class="w-4 h-4"></i> Update Pagu Sekolah
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: PENGANGGARAN -->
+            <section id="tab-penganggaran" class="hidden space-y-6">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold tracking-tight text-slate-900">Penyusunan Draft RKAS (Rencana Kegiatan & Anggaran Sekolah)</h2>
+                        <p class="text-sm text-slate-500">Kelola draft rencana anggaran belanja sekolah bulanan secara mendetail.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="openAddModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm px-3 py-2 rounded-lg flex items-center gap-1 shadow-sm">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Uraian Kegiatan
+                        </button>
+                        <button onclick="printDraftRKAS()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-3 py-2 rounded-lg flex items-center gap-1 shadow-sm">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Cetak RKAS
+                        </button>
+                        <button onclick="exportToExcel()" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm px-3 py-2 rounded-lg flex items-center gap-1 shadow-sm">
+                            <i data-lucide="file-text" class="w-4 h-4"></i> Ekspor Excel (.xlsx)
+                        </button>
+                        <button onclick="clearAllDrafts()" class="bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 font-semibold text-sm px-3 py-2 rounded-lg flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i> Kosongkan Draft
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Info Pagu Berjalan -->
+                <div class="bg-indigo-50 border border-indigo-150 p-4 rounded-xl flex flex-col md:flex-row justify-between items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="info" class="text-indigo-600 w-5 h-5 flex-shrink-0"></i>
+                        <span class="text-sm text-indigo-900 font-medium">Sistem Validasi Anggaran Terpakai:</span>
+                    </div>
+                    <div class="flex flex-wrap gap-4 text-xs">
+                        <div class="bg-white px-3 py-1.5 rounded-md border border-slate-200">
+                            <span class="text-slate-500">Pagu:</span> <strong class="text-slate-800" id="budgetLimitVal">Rp0</strong>
+                        </div>
+                        <div class="bg-white px-3 py-1.5 rounded-md border border-slate-200">
+                            <span class="text-slate-500">Dianggarkan:</span> <strong class="text-indigo-600" id="budgetPlannedVal">Rp0</strong>
+                        </div>
+                        <div class="bg-white px-3 py-1.5 rounded-md border border-slate-200">
+                            <span class="text-slate-500 font-semibold">Tersisa:</span> <strong class="text-emerald-600" id="budgetRemainingVal">Rp0</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PENCARIAN & FILTER -->
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div class="relative w-full md:w-80">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                            <i data-lucide="search" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="searchKeyword" oninput="filterDraftTable()" placeholder="Cari Kode, Kegiatan atau Uraian..." class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <select id="filterProgram" onchange="filterDraftTable()" class="w-full md:w-56 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="">-- Semua Program Kegiatan --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- TABLE: FORM DRAFT RKAS -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden">
+                    <div class="rkas-table-container overflow-x-auto w-full">
+                        <table class="w-full text-xs text-left border-collapse" style="min-width: 2900px;">
+                            <thead>
+                                <tr class="bg-indigo-950 text-white border-b border-indigo-900">
+                                    <th colspan="7" class="p-3 text-center border-r border-indigo-800 text-sm font-bold tracking-wider">DRAFT RKAS SD NEGERI 1 TANGGUNG (<span class="headerYearLabel">2026</span>)</th>
+                                    <th colspan="12" class="p-3 text-center border-r border-teal-800 bg-teal-900/40 text-sm font-bold tracking-wider">TAHAP I (JANUARI - JUNI)</th>
+                                    <th colspan="12" class="p-3 text-center bg-orange-950/50 text-sm font-bold tracking-wider">TAHAP II (JULI - DESEMBER)</th>
+                                    <th rowspan="3" class="p-3 text-center align-middle bg-slate-900 border-l border-slate-800 font-bold">AKSI</th>
+                                </tr>
+                                
+                                <tr class="bg-indigo-900 text-slate-100 border-b border-indigo-800 font-semibold">
+                                    <th rowspan="2" class="p-2 border-r border-indigo-800 text-center w-24">Kode Kegiatan</th>
+                                    <th rowspan="2" class="p-2 border-r border-indigo-800 w-44">Program Kegiatan</th>
+                                    <th rowspan="2" class="p-2 border-r border-indigo-800 w-36">Rekening</th>
+                                    <th rowspan="2" class="p-2 border-r border-indigo-800 w-52">Uraian</th>
+                                    <th rowspan="2" class="p-2 border-r border-indigo-800 text-right w-28">Harga Satuan (Rp)</th>
+                                    <th rowspan="2" class="p-2 border-r border-indigo-800 text-center w-20">Vol Total</th>
+                                    <th rowspan="2" class="p-2 border-r border-indigo-800 text-right w-32">Jumlah Akhir (Rp)</th>
+                                    
+                                    <th colspan="2" class="p-2 text-center border-r border-teal-800/80 bg-teal-900/20">Januari</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-teal-800/80 bg-teal-900/20">Februari</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-teal-800/80 bg-teal-900/20">Maret</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-teal-800/80 bg-teal-900/20">April</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-teal-800/80 bg-teal-900/20">Mei</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-teal-800 bg-teal-900/20">Juni</th>
+
+                                    <th colspan="2" class="p-2 text-center border-r border-orange-900/50 bg-orange-950/10">Juli</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-orange-900/50 bg-orange-950/10">Agustus</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-orange-900/50 bg-orange-950/10">September</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-orange-900/50 bg-orange-950/10">Oktober</th>
+                                    <th colspan="2" class="p-2 text-center border-r border-orange-900/50 bg-orange-950/10">November</th>
+                                    <th colspan="2" class="p-2 text-center bg-orange-950/10">Desember</th>
+                                </tr>
+
+                                <tr class="bg-indigo-850 text-slate-200 border-b border-indigo-750 font-bold text-[10px]">
+                                    <th class="p-1.5 text-center border-r border-teal-800 bg-teal-900/10 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-teal-800 bg-teal-900/10 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-teal-800 bg-teal-900/10 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-teal-800 bg-teal-900/10 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-teal-800 bg-teal-900/10 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-teal-800 bg-teal-900/10 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-teal-800 bg-teal-900/10 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-teal-800 bg-teal-900/10 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-teal-800 bg-teal-900/10 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-teal-800 bg-teal-900/10 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-teal-800 bg-teal-900/10 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-teal-800 bg-teal-900/10 w-24">Jumlah</th>
+                                    
+                                    <th class="p-1.5 text-center border-r border-orange-900/30 bg-orange-950/5 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-orange-900/30 bg-orange-950/5 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-orange-900/30 bg-orange-950/5 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-orange-900/30 bg-orange-950/5 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-orange-900/30 bg-orange-950/5 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-orange-900/30 bg-orange-950/5 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-orange-900/30 bg-orange-950/5 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-orange-900/30 bg-orange-950/5 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-orange-900/30 bg-orange-950/5 w-12">Vol</th>
+                                    <th class="p-1.5 text-right border-r border-orange-900/30 bg-orange-950/5 w-24">Jumlah</th>
+                                    <th class="p-1.5 text-center border-r border-orange-900/30 bg-orange-950/5 w-12">Vol</th>
+                                    <th class="p-1.5 text-right bg-orange-950/5 w-24">Jumlah</th>
+                                </tr>
+                            </thead>
+                            
+                            <tbody id="rkasDraftBody" class="divide-y divide-slate-200 bg-white text-xs">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                            
+                            <!-- SUMMARY TOTAL ROW -->
+                            <tfoot>
+                                <tr class="bg-slate-100 font-bold text-slate-900 text-xs border-t-2 border-slate-300">
+                                    <td colspan="4" class="p-3 text-center border-r border-slate-200">TOTAL RKAS (SELURUH KEGIATAN)</td>
+                                    <td class="p-3 text-right border-r border-slate-200">-</td>
+                                    <td class="p-3 text-center border-r border-slate-200" id="totalVolSum">0</td>
+                                    <td class="p-3 text-right border-r border-slate-200" id="totalJumlahSum">Rp0</td>
+                                    
+                                    <td class="p-1.5 text-center border-r border-teal-800 bg-teal-100/40" id="tJanVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-teal-800 bg-teal-100/40" id="tJanJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-teal-800 bg-teal-100/40" id="tFebVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-teal-800 bg-teal-100/40" id="tFebJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-teal-800 bg-teal-100/40" id="tMarVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-teal-800 bg-teal-100/40" id="tMarJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-teal-800 bg-teal-100/40" id="tAprVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-teal-800 bg-teal-100/40" id="tAprJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-teal-800 bg-teal-100/40" id="tMeiVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-teal-800 bg-teal-100/40" id="tMeiJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-teal-800 bg-teal-100/40" id="tJunVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-teal-800 bg-teal-100/40" id="tJunJum">Rp0</td>
+                                    
+                                    <td class="p-1.5 text-center border-r border-orange-950/10 bg-orange-100/40" id="tJulVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-orange-950/10 bg-orange-100/40" id="tJulJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-orange-950/10 bg-orange-100/40" id="tAguVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-orange-950/10 bg-orange-100/40" id="tAguJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-orange-950/10 bg-orange-100/40" id="tSepVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-orange-950/10 bg-orange-100/40" id="tSepJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-orange-950/10 bg-orange-100/40" id="tOktVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-orange-950/10 bg-orange-100/40" id="tOktJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-orange-950/10 bg-orange-100/40" id="tNovVol">0</td>
+                                    <td class="p-1.5 text-right border-r border-orange-950/10 bg-orange-100/40" id="tNovJum">Rp0</td>
+                                    <td class="p-1.5 text-center border-r border-orange-950/10 bg-orange-100/40" id="tDesVol">0</td>
+                                    <td class="p-1.5 text-right bg-orange-100/40" id="tDesJum">Rp0</td>
+                                    <td class="p-3 text-center bg-slate-900 border-l border-slate-800 text-white">-</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: PENATAUSAHAAN -->
+            <section id="tab-penatausahaan" class="hidden space-y-6">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold tracking-tight text-slate-900">Penatausahaan & Surat Pertanggungjawaban (SPJ)</h2>
+                        <p class="text-sm text-slate-500">Realisasikan pengeluaran belanja berdasarkan program draft RKAS.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Total Anggaran Terencana</p>
+                        <p class="text-xl font-bold text-indigo-900" id="realAnggPl">Rp0</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Total Realisasi SPJ</p>
+                        <p class="text-xl font-bold text-emerald-700" id="realAnggRe">Rp0</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Sisa Dana Belum SPJ</p>
+                        <p class="text-xl font-bold text-amber-600" id="realAnggSi">Rp0</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+                        <h3 class="font-bold text-slate-800">Daftar Pengeluaran Realisasi Bulanan</h3>
+                        <div>
+                            <select id="realSelectMonth" onchange="loadSPJData()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="Januari">Januari</option>
+                                <option value="Februari">Februari</option>
+                                <option value="Maret">Maret</option>
+                                <option value="April">April</option>
+                                <option value="Mei">Mei</option>
+                                <option value="Juni">Juni</option>
+                                <option value="Juli">Juli</option>
+                                <option value="Agustus">Agustus</option>
+                                <option value="September">September</option>
+                                <option value="Oktober">Oktober</option>
+                                <option value="November">November</option>
+                                <option value="Desember">Desember</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs font-bold uppercase">
+                                <tr>
+                                    <th class="p-3">Uraian Kegiatan</th>
+                                    <th class="p-3 text-right">Volume Rencana</th>
+                                    <th class="p-3 text-right">Anggaran Rencana</th>
+                                    <th class="p-3 text-center">Volume Realisasi (SPJ)</th>
+                                    <th class="p-3 text-right">Jumlah Realisasi (SPJ)</th>
+                                    <th class="p-3 text-center">Status</th>
+                                    <th class="p-3 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="spjTableBody" class="divide-y divide-slate-150">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: REKAPAN -->
+            <section id="tab-rekapan" class="hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-slate-900">Rekapan Anggaran Tahunan</h2>
+                    <p class="text-sm text-slate-500">Analisis komprehensif distribusi bulanan tiap Tahap dan perbandingan klasifikasi jenis belanja sekolah.</p>
+                </div>
+
+                <!-- 1. Distribusi Bulanan tiap Tahap -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Tahap I Card -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-teal-500"></span>
+                                Distribusi Bulanan Tahap I (Januari - Juni)
+                            </h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-500 text-xs font-bold uppercase">
+                                    <tr>
+                                        <th class="p-3">Bulan</th>
+                                        <th class="p-3 text-right">Rencana Anggaran</th>
+                                        <th class="p-3 text-right">Realisasi (SPJ)</th>
+                                        <th class="p-3 text-center">Capaian</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rekapT1Body" class="divide-y divide-slate-100">
+                                    <!-- Dinamis -->
+                                </tbody>
+                                <tfoot class="font-bold bg-slate-50 text-slate-900">
+                                    <tr>
+                                        <td class="p-3">Total Tahap I</td>
+                                        <td class="p-3 text-right font-mono" id="rekapT1PlanSum">Rp0</td>
+                                        <td class="p-3 text-right font-mono text-emerald-700" id="rekapT1RealSum">Rp0</td>
+                                        <td class="p-3"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tahap II Card -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+                                Distribusi Bulanan Tahap II (Juli - Desember)
+                            </h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-500 text-xs font-bold uppercase">
+                                    <tr>
+                                        <th class="p-3">Bulan</th>
+                                        <th class="p-3 text-right">Rencana Anggaran</th>
+                                        <th class="p-3 text-right">Realisasi (SPJ)</th>
+                                        <th class="p-3 text-center">Capaian</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rekapT2Body" class="divide-y divide-slate-100">
+                                    <!-- Dinamis -->
+                                </tbody>
+                                <tfoot class="font-bold bg-slate-50 text-slate-900">
+                                    <tr>
+                                        <td class="p-3">Total Tahap II</td>
+                                        <td class="p-3 text-right font-mono" id="rekapT2PlanSum">Rp0</td>
+                                        <td class="p-3 text-right font-mono text-orange-700" id="rekapT2RealSum">Rp0</td>
+                                        <td class="p-3"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Perbandingan Anggaran Jenis Belanja -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <div class="border-b pb-2">
+                        <h3 class="font-bold text-slate-800">Komparasi Alokasi Berdasarkan Jenis Belanja</h3>
+                        <p class="text-xs text-slate-400">Klasifikasi otomatis berdasarkan kode rekening belanja terencana.</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="rekapCategoriesContainer">
+                        <!-- Dinamis -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: PENGATURAN -->
+            <section id="tab-pengaturan" class="hidden space-y-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-slate-900">Pengaturan Sistem</h2>
+                    <p class="text-sm text-slate-500">Database standar harga satuan, kode program, and data rekening belanja.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Standar Standar Harga (SSH) -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 lg:col-span-1">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <h3 class="font-bold text-slate-800">Master Standar Harga (SSH)</h3>
+                            <button onclick="addSSHItem()" class="text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah SSH
+                            </button>
+                        </div>
+                        <div class="overflow-y-auto max-h-[480px] space-y-2 pr-1" id="sshListContainer">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Kode Rekening -->
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 lg:col-span-2">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <div>
+                                <h3 class="font-bold text-slate-800">Kode Rekening Anggaran Sekolah</h3>
+                                <p class="text-xs text-slate-400">Total terdaftar: <span id="rekCounter" class="font-bold text-indigo-600">0</span> akun rekening</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="resetRekeningDefault()" class="text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-1.5 rounded-lg">Reset Default</button>
+                                <button onclick="addRekeningItem()" class="text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg flex items-center gap-1">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Akun
+                                </button>
+                            </div>
+                        </div>
+                        <div class="overflow-y-auto max-h-[480px] space-y-2 pr-1" id="rekeningListContainer">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL POPUP: FORM TAMBAH/EDIT URAIAN RKAS -->
+    <div id="itemModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
+            
+            <div class="bg-indigo-900 text-white px-6 py-4 flex justify-between items-center">
+                <h3 id="modalTitle" class="font-bold text-lg">Tambah Uraian Kegiatan RKAS</h3>
+                <button onclick="closeModal()" class="text-slate-300 hover:text-white">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto flex-1 space-y-6">
+                <input type="hidden" id="editIndex">
+
+                <!-- 1. Form Utama Identitas Kegiatan -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    
+                    <!-- KODE KEGIATAN SEARCH AUTOCOMPLETE -->
+                    <div class="relative">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Cari / Pilih Kode Kegiatan (Ketik untuk filter)</label>
+                        <div class="relative">
+                            <input type="text" id="mKodeSearch" onfocus="showKegiatanDropdown()" oninput="filterKegiatanDropdown()" placeholder="Contoh: 02.03.01 / Kurikulum..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-8 font-medium">
+                            <span class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400">
+                                <i data-lucide="search" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <input type="hidden" id="mKode">
+                        
+                        <!-- Floating Dropdown list -->
+                        <div id="mKegiatanDropdown" class="hidden absolute left-0 right-0 z-50 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-slate-100">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- KODE REKENING SEARCH AUTOCOMPLETE -->
+                    <div class="relative">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Cari / Pilih Rekening (Ketik untuk filter)</label>
+                        <div class="relative">
+                            <input type="text" id="mRekeningSearch" onfocus="showRekeningDropdown()" oninput="filterRekeningDropdown()" placeholder="Contoh: Belanja Bahan / ATK..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-8 font-medium">
+                            <span class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400">
+                                <i data-lucide="search" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <input type="hidden" id="mRekening">
+                        
+                        <!-- Floating Dropdown list -->
+                        <div id="mRekeningDropdown" class="hidden absolute left-0 right-0 z-50 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-slate-100">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Program Kegiatan (Terisi Otomatis)</label>
+                        <select id="mProgram" class="w-full px-3 py-2 border border-slate-350 bg-slate-100 text-slate-700 font-medium rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <!-- Dinamis -->
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Uraian Detail Kegiatan</label>
+                        <input type="text" id="mUraian" placeholder="Contoh: Pembelian Kertas HVS A4 80gr" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Harga Satuan (Rp)</label>
+                        <input type="number" id="mHarga" oninput="recalcModalSums()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" value="0">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Pilih dari Standar Harga (SSH)</label>
+                        <select id="mSshSelect" onchange="applySshToModal()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-amber-50 text-amber-900 border-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            <option value="">-- Gunakan Tarif SSH Sekolah --</option>
+                            <!-- Dinamis -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 2. Alokasi Bulanan -->
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <h4 class="font-bold text-indigo-900">Distribusi Alokasi Bulanan</h4>
+                        <span class="text-xs bg-indigo-100 text-indigo-800 px-2.5 py-1 rounded-full font-semibold">Total Vol: <span id="mTotalVolDisplay">0</span></span>
+                    </div>
+
+                    <!-- TAHAP I (Jan-Jun) -->
+                    <div class="bg-teal-50/50 p-4 rounded-xl border border-teal-100">
+                        <h5 class="text-xs font-bold text-teal-800 uppercase tracking-wider mb-3">Alokasi Tahap I (Januari - Juni)</h5>
+                        <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Januari (Vol)</label>
+                                <input type="number" id="mJan" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Februari (Vol)</label>
+                                <input type="number" id="mFeb" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Maret (Vol)</label>
+                                <input type="number" id="mMar" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">April (Vol)</label>
+                                <input type="number" id="mApr" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Mei (Vol)</label>
+                                <input type="number" id="mMei" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Juni (Vol)</label>
+                                <input type="number" id="mJun" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAHAP II (Jul-Des) -->
+                    <div class="bg-orange-50/50 p-4 rounded-xl border border-orange-100">
+                        <h5 class="text-xs font-bold text-orange-800 uppercase tracking-wider mb-3">Alokasi Tahap II (Juli - Desember)</h5>
+                        <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Juli (Vol)</label>
+                                <input type="number" id="mJul" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Agustus (Vol)</label>
+                                <input type="number" id="mAgu" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">September (Vol)</label>
+                                <input type="number" id="mSep" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Oktober (Vol)</label>
+                                <input type="number" id="mOkt" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">November (Vol)</label>
+                                <input type="number" id="mNov" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                            <div>
+                                <label class="block text-center text-[10px] font-bold text-slate-500 mb-1">Desember (Vol)</label>
+                                <input type="number" id="mDes" oninput="recalcModalSums()" class="m-vol-input w-full text-center py-1.5 border border-slate-300 rounded-lg text-sm bg-white" value="0" min="0">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live total preview -->
+                <div class="bg-indigo-900 text-white p-4 rounded-xl flex justify-between items-center text-sm font-semibold">
+                    <span>Estimasi Jumlah Akhir Belanja:</span>
+                    <span class="text-xl font-bold" id="mJumlahAkhirDisplay">Rp0</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-6 py-4 flex justify-end gap-2 border-t border-slate-150">
+                <button onclick="closeModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100">Batal</button>
+                <button onclick="saveModalItem()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold shadow-md">Simpan Uraian</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN JAVASCRIPT LOGIC -->
+    <script>
+        // --- MASTER LIST REKENING ---
+        const defaultRekeningList = [
+            "5.1.02.01.01.0001 (Belanja Bahan-Bahan Bangunan dan Konstruksi)",
+            "5.1.02.01.01.0002 (Belanja Bahan-Bahan Kimia)",
+            "5.1.02.01.01.0004 (Belanja Bahan-Bahan Bakar dan Pelumas)",
+            "5.1.02.01.01.0005 (Belanja Bahan-Bahan Baku Praktek KBM)",
+            "5.1.02.01.01.0008 (Belanja Bahan-Bahan/Bibit Tanaman)",
+            "5.1.02.01.01.0009 (Belanja Bahan-Isi Tabung Pemadam Kebakaran)",
+            "5.1.02.01.01.0010 (Belanja Bahan-Isi Tabung Gas)",
+            "5.1.02.01.01.0011 (Belanja Bahan-Bahan/Bibit Ternak/Bibit Ikan)",
+            "5.1.02.01.01.0012 (Belanja Alat/Bahan untuk Kegiatan Kantor-Perabot Kantor)",
+            "5.1.02.01.01.0013 (Belanja Suku Cadang-Suku Cadang Alat Angkutan)",
+            "5.1.02.01.01.0016 (Belanja Suku Cadang-Suku Cadang Alat Laboratorium)",
+            "5.1.02.01.01.0017 (Belanja Suku Cadang-Suku Cadang Alat Pemancar)",
+            "5.1.02.01.01.0018 (Belanja Suku Cadang-Suku Cadang Alat Studio dan Komunikasi)",
+            "5.1.02.01.01.0019 (Belanja Suku Cadang-Suku Cadang Alat Pertanian)",
+            "5.1.02.01.01.0020 (Belanja Suku Cadang-Suku Cadang Alat Bengkel)",
+            "5.1.02.01.01.0024 (Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor)",
+            "5.1.02.01.01.0026 (Belanja Alat/Bahan untuk Kegiatan Kantor- Bahan Cetak dan Penggandaan)",
+            "5.1.02.01.01.0027 (Belanja Alat/Bahan untuk Kegiatan Kantor-Benda Pos)",
+            "5.1.02.01.01.0029 (Belanja Alat/Bahan untuk Kegiatan Kantor-Bahan Komputer)",
+            "5.1.02.01.01.0030 (Belanja Alat/Bahan untuk Kegiatan Kantor-Perabot Kantor)",
+            "5.1.02.01.01.0031 (Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Listrik)",
+            "5.1.02.01.01.0032 (Belanja Alat/Bahan untuk Kegiatan Kantor-Perlengkapan Dinas)",
+            "5.1.02.01.01.0034 (Belanja Alat/Bahan untuk Kegiatan Kantor- Perlengkapan Pendukung Olahraga)",
+            "5.1.02.01.01.0035 (Belanja Alat/Bahan untuk Kegiatan Kantor- Suvenir/Cendera Mata)",
+            "5.1.02.01.01.0037 (Belanja Obat-Obat-Obatan)",
+            "5.1.02.01.01.0038 (Belanja Obat-Obatan-Obat-Obatan Lainnya)",
+            "5.1.02.01.01.0052 (Belanja Makan dan Minum Rapat)",
+            "5.1.02.01.01.0053 (Belanja Makan dan minum jamuan Tamu)",
+            "5.1.02.01.01.0055 (Belanja Makanan dan Minuman pada Fasilitas Pelayanan Urusan Pendidikan)",
+            "5.1.02.01.01.0066 (Belanja Pakaian Dinas Upacara (PDU))",
+            "5.1.02.01.01.0067 (Belanja Pakaian Penyelamatan)",
+            "5.1.02.01.01.0069 (Belanja Pakaian Teknik)",
+            "5.1.02.01.01.0071 (Belanja Pakaian Kerja Laboratorium)",
+            "5.1.02.01.01.0072 (Belanja Pakaian Kerja Bengkel)",
+            "5.1.02.01.01.0074 (Belanja Pakaian Adat Daerah)",
+            "5.1.02.01.01.0075 (Belanja Pakaian Batik Tradisional)",
+            "5.1.02.01.01.0076 (Belanja Pakaian Olahraga)",
+            "5.1.02.01.01.0077 (Belanja Pakaian Paskibraka)",
+            "5.1.02.02.01.0003 (Honorarium Narasumber atau Pembahas, Moderator, Pembawa Acara, dan Panitia)",
+            "5.1.02.02.01.0004 (Honorarium Tim Pelaksana Kegiatan dan Sekretariat Tim Pelaksana Kegiatan)",
+            "5.1.02.02.01.0006 (Honorarium Penyuluhan atau Pendampingan)",
+            "5.1.02.02.01.0007 (Honorarium Rohaniwan)",
+            "5.1.02.02.01.0008 (Honorarium Tim Penyusunan Jurnal, Buletin, Majalah, Pengelola Teknologi Informasi dan Pengelola Website)",
+            "5.1.02.02.01.0009 (Honorarium Penyelenggara Ujian)",
+            "5.1.02.02.01.0011 (Honorarium Penyelenggaraan Kegiatan Pendidikan dan Pelatihan)",
+            "5.1.02.02.01.0013 (Belanja Jasa Tenaga Pendidikan / Honorarium Guru)",
+            "5.1.02.02.01.0016 (Belanja Jasa Tenaga Penanganan Prasarana dan Sarana Umum / Upah Tukang)",
+            "5.1.02.02.01.0025 (Belanja Jasa Tenaga Kesenian dan Kebudayaan)",
+            "5.1.02.02.01.0026 (Belanja Jasa Tenaga Administrasi)",
+            "5.1.02.02.01.0027 (Belanja Jasa Tenaga Operator Komputer)",
+            "5.1.02.02.01.0029 (Belanja Jasa Tenaga Ahli)",
+            "5.1.02.02.01.0030 (Belanja Jasa Tenaga Kebersihan)",
+            "5.1.02.02.01.0031 (Belanja Jasa Tenaga Keamanan)",
+            "5.1.02.02.01.0036 (Belanja Jasa Audit/Surveillance ISO)",
+            "5.1.02.02.01.0037 (Belanja Jasa Juri Perlombaan/Pertandingan)",
+            "5.1.02.02.01.0038 (Belanja Jasa Tata Rias)",
+            "5.1.02.02.01.0041 (Belanja Jasa Pemasangan Instalasi Telepon, Air, dan Listrik)",
+            "5.1.02.02.01.0049 (Belanja Jasa Pencucian Pakaian, Alat Kesenian dan Kebudayaan, serta Alat Rumah Tangga)",
+            "5.1.02.02.01.0050 (Belanja Jasa Kalibrasi)",
+            "5.1.02.02.01.0051 (Belanja Jasa Pengolahan Sampah)",
+            "5.1.02.02.01.0052 (Belanja Jasa Pembersihan, Pengendalian Hama, dan Fumigasi)",
+            "5.1.02.02.01.0057 (Belanja Jasa Operator Kapal)",
+            "5.1.02.02.01.0059 (Belanja Tagihan Telepon)",
+            "5.1.02.02.01.0060 (Belanja Tagihan Air)",
+            "5.1.02.02.01.0061 (Belanja Tagihan Listrik)",
+            "5.1.02.02.01.0062 (Belanja Langganan Jurnal/Surat Kabar/Majalah)",
+            "5.1.02.02.01.0063 (Belanja Kawat/Faksimili/Internet/TV Berlangganan)",
+            "5.1.02.02.01.0064 (Belanja Paket/Pengiriman)",
+            "5.1.02.02.01.0065 (Belanja Penambahan Daya)",
+            "5.1.02.02.01.0067 (Belanja Pembayaran Bea, dan Perizinan)",
+            "5.1.02.02.01.0071 (Belanja Lembur)",
+            "5.1.02.02.03.0002 (Belanja Sewa Tanah untuk Bangunan Gedung Perdagangan/Perusahaan/Pendidikan)",
+            "5.1.02.02.04.0001 (Belanja Sewa Tractor)",
+            "5.1.02.02.04.0010 (Belanja Sewa Alat Pengangkat)",
+            "5.1.02.02.04.0022 (Belanja Sewa Electric Generating Set)",
+            "5.1.02.02.04.0023 (Belanja Sewa Pompa)",
+            "5.1.02.02.04.0031 (Belanja Sewa Peralatan Selam)",
+            "5.1.02.02.04.0036 (Belanja Sewa Kendaraan Bermotor Penumpang)",
+            "5.1.02.02.04.0037 (Belanja Sewa Kendaraan Bermotor Angkutan Barang)",
+            "5.1.02.02.04.0038 (Belanja Sewa Kendaraan Bermotor Beroda Dua)",
+            "5.1.02.02.04.0039 (Belanja Sewa Kendaraan Bermotor Beroda Tiga)",
+            "5.1.02.02.04.0118 (Belanja Sewa Mebel)",
+            "5.1.02.02.04.0132 (Belanja Sewa Peralatan Studio Audio)",
+            "5.1.02.02.04.0133 (Belanja Sewa Peralatan Studio Video dan Film)",
+            "5.1.02.02.04.0134 (Belanja Sewa Peralatan Studio Gambar)",
+            "5.1.02.02.04.0308 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:Bahasa Indonesia)",
+            "5.1.02.02.04.0309 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:Matematika)",
+            "5.1.02.02.04.0310 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:IPA Dasar)",
+            "5.1.02.02.04.0311 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:IPA Lanjutan)",
+            "5.1.02.02.04.0312 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:IPA Menengah)",
+            "5.1.02.02.04.0313 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:IPA Atas)",
+            "5.1.02.02.04.0314 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:IPS)",
+            "5.1.02.02.04.0315 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:Agama)",
+            "5.1.02.02.04.0316 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:Keterampilan)",
+            "5.1.02.02.04.0317 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:Kesenian)",
+            "5.1.02.02.04.0318 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:Olahraga)",
+            "5.1.02.02.04.0319 (Belanja Sewa Alat Peraga Praktik Sekolah Bidang Studi:PKN)",
+            "5.1.02.02.04.0320 (Belanja Sewa Alat Peraga Luar Biasa (Tuna Netra, Terapi Fisik, Tuna Daksa, dan Tuna Rungu))",
+            "5.1.02.02.04.0321 (Belanja Sewa Alat Peraga Kejuruan)",
+            "5.1.02.02.04.0322 (Belanja Sewa Alat Peraga PAUD/TK)",
+            "5.1.02.02.12.0001 (Belanja Kursus Singkat/Pelatihan)",
+            "5.1.02.03.02.0036 (Belanja Pemeliharaan Alat Angkutan-Alat Angkutan Darat Bermotor-Kendaraan Bermotor Penumpang)",
+            "5.1.02.03.02.0113 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Kantor-Mesin Ketik)",
+            "5.1.02.03.02.0115 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Kantor-Alat Reproduksi (Penggandaan) / Pemeliaharaan Printer)",
+            "5.1.02.03.02.0116 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Kantor-Alat Penyimpan Perlengkapan Kantor)",
+            "5.1.02.03.02.0117 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Kantor-Alat Kantor Lainnya)",
+            "5.1.02.03.02.0118 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Rumah Tangga-Mebel)",
+            "5.1.02.03.02.0120 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Rumah Tangga-Alat Pembersih)",
+            "5.1.02.03.02.0121 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Rumah Tangga-Alat Pendingin)",
+            "5.1.02.03.02.0123 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Rumah Tangga-Alat Rumah Tangga Lainnya (Home Use))",
+            "5.1.02.03.02.0124 (Belanja Pemeliharaan Alat Kantor dan Rumah Tangga-Alat Rumah Tangga-Alat Pemadam Kebakaran)",
+            "5.1.02.03.02.0308 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:Bahasa Indonesia)",
+            "5.1.02.03.02.0309 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:Matematika)",
+            "5.1.02.03.02.0310 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:IPA Dasar)",
+            "5.1.02.03.02.0311 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:IPA Lanjutan)",
+            "5.1.02.03.02.0312 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:IPA Menengah)",
+            "5.1.02.03.02.0313 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:IPA Atas)",
+            "5.1.02.03.02.0314 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:IPS)",
+            "5.1.02.03.02.0315 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:Agama)",
+            "5.1.02.03.02.0316 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:Keterampilan)",
+            "5.1.02.03.02.0317 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:Kesenian)",
+            "5.1.02.03.02.0318 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:Olahraga)",
+            "5.1.02.03.02.0319 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Praktik Sekolah Bidang Studi:PKN)",
+            "5.1.02.03.02.0320 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Luar Biasa (Tuna Netra, Terapi Fisik, Tuna Daksa, d)",
+            "5.1.02.03.02.0321 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga Kejuruan)",
+            "5.1.02.03.02.0322 (Belanja Pemeliharaan Alat Laboratorium-Alat Peraga Praktik Sekolah-Alat Peraga PAUD/TK)",
+            "5.1.02.03.02.0404 (Belanja Pemeliharaan Komputer-Komputer Unit-Komputer Jaringan)",
+            "5.1.02.03.02.0405 (Belanja Pemeliharaan Komputer-Komputer Unit-Personal Computer)",
+            "5.1.02.03.02.0407 (Belanja Pemeliharaan Komputer-Peralatan Komputer-Peralatan Mainframe)",
+            "5.1.02.03.02.0408 (Belanja Pemeliharaan Komputer-Peralatan Komputer-Peralatan Mini Computer)",
+            "5.1.02.03.02.0409 (Belanja Pemeliharaan Komputer-Peralatan Komputer-Peralatan Personal Computer)",
+            "5.1.02.03.02.0410 (Belanja Pemeliharaan Komputer-Peralatan Komputer-Peralatan Jaringan)",
+            "5.1.02.03.02.0463 (Belanja Pemeliharaan Alat Peraga-Alat Peraga Pelatihan dan Percontohan-Alat Peraga Pelatihan)",
+            "5.1.02.03.02.0504 (Belanja Pemeliharaan Peralatan Olahraga-Peralatan Olahraga-Peralatan Olahraga Atletik)",
+            "5.1.02.03.02.0505 (Belanja Pemeliharaan Peralatan Olahraga-Peralatan Olahraga-Peralatan Permainan)",
+            "5.1.02.03.02.0506 (Belanja Pemeliharaan Peralatan Olahraga-Peralatan Olahraga-Peralatan Senam)",
+            "5.1.02.03.02.0507 (Belanja Pemeliharaan Peralatan Olahraga-Peralatan Olahraga-Peralatan Olahraga Air)",
+            "5.1.02.03.02.0508 (Belanja Pemeliharaan Peralatan Olahraga-Peralatan Olahraga-Peralatan Olahraga Udara)",
+            "5.1.02.03.03.0010 (Belanja Pemeliharaan Bangunan Gedung-Bangunan Gedung Tempat Kerja-Bangunan Gedung Tempat Pendidikan)",
+            "5.1.02.03.04.0075 (Belanja Pemeliharaan Instalasi-Instalasi Air Bersih/Air Baku-Instalasi Air Permukaan)",
+            "5.1.02.03.04.0076 (Belanja Pemeliharaan Instalasi-Instalasi Air Bersih/Air Baku-Instalasi Air Sumber/Mata Air)",
+            "5.1.02.03.05.0028 (Belanja Pemeliharaan Barang Bercorak Kesenian/Kebudayaan/Olahraga-Barang Bercorak Kesenian-Alat Musik)",
+            "5.1.02.03.05.0030 (Belanja Pemeliharaan Barang Bercorak Kesenian/Kebudayaan/Olahraga-Barang Bercorak Kesenian-Alat Peraga Kesenian)",
+            "5.1.02.04.01.0001 (Belanja Perjalanan Dinas Biasa / Luar Daerah)",
+            "5.1.02.04.01.0003 (Belanja Perjalanan Dinas Dalam Kota / Dalam Daerah)",
+            "5.1.02.04.01.0004 (Belanja Perjalanan Dinas Paket Meeting Dalam Kota)",
+            "5.1.02.04.01.0005 (Belanja Perjalanan Dinas Paket Meeting Luar Kota)",
+            "5.2.02.01.03.0003 (Belanja Modal Compressor)",
+            "5.2.02.01.03.0004 (Belanja Modal Electric Generating Set)",
+            "5.2.02.01.03.0005 (Belanja Modal Pompa)",
+            "5.2.02.03.03.0010 (Belanja Modal Alat Timbangan/Biara)",
+            "5.2.02.05.01.0001 (Belanja Modal Mesin Ketik)",
+            "5.2.02.05.01.0002 (Belanja Modal Mesin Hitung/Mesin Jumlah)",
+            "5.2.02.05.01.0003 (Belanja Modal Alat Reproduksi (Penggandaan))",
+            "5.2.02.05.01.0004 (Belanja Modal Alat Penyimpan Perlengkapan Kantor)",
+            "5.2.02.05.01.0005 (Belanja Modal Alat Kantor Lainnya)",
+            "5.2.02.05.02.0001 (Belanja Modal Mebel)",
+            "5.2.02.05.02.0002 (Belanja Modal Alat Pengukur Waktu)",
+            "5.2.02.05.02.0003 (Belanja Modal Alat Pembersih)",
+            "5.2.02.05.02.0004 (Belanja Modal Alat Pendingin)",
+            "5.2.02.05.02.0005 (Belanja Modal Alat Dapur)",
+            "5.2.02.05.02.0006 (Belanja Modal Alat Rumah Tangga Lainnya (Home Use))",
+            "5.2.02.05.02.0007 (Belanja Modal Alat Pemadam Kebakaran)",
+            "5.2.02.06.01.0001 (Belanja Modal Peralatan Studio Audio)",
+            "5.2.02.06.01.0002 (Belanja Modal Peralatan Studio Video dan Film)",
+            "5.2.02.06.01.0003 (Belanja Modal Peralatan Studio Gambar)",
+            "5.2.02.06.01.0004 (Belanja Modal Peralatan Cetak)",
+            "5.2.02.06.02.0001 (Belanja Modal Alat Komunikasi Telephone)",
+            "5.2.02.06.02.0002 (Belanja Modal Alat Komunikasi Radio SSB)",
+            "5.2.02.06.02.0003 (Belanja Modal Alat Komunikasi Radio HF/FM)",
+            "5.2.02.06.03.0003 (Belanja Modal Peralatan Pemancar VHF/FM)",
+            "5.2.02.06.03.0008 (Belanja Modal Peralatan Antena VHF/FM)",
+            "5.2.02.06.03.0010 (Belanja Modal Peralatan Antena SHF/Parabola)",
+            "5.2.02.06.03.0019 (Belanja Modal Switcher Antena)",
+            "5.2.02.08.01.0006 (Belanja Modal Alat Laboratorium Bahan Bangunan Konstruksi)",
+            "5.2.02.08.01.0011 (Belanja Modal Alat Laboratorium Umum)",
+            "5.2.02.08.01.0012 (Belanja Modal Alat Laboratorium Mikrobiologi)",
+            "5.2.02.08.01.0013 (Belanja Modal Alat Laboratorium Kimia)",
+            "5.2.02.08.01.0020 (Belanja Modal Alat Laboratorium Fisika)",
+            "5.2.02.08.01.0041 (Belanja Modal Alat Laboratorium Pertanian)",
+            "5.2.02.08.01.0042 (Belanja Modal Alat Laboratorium Elektronika dan Daya)",
+            "5.2.02.08.01.0048 (Belanja Modal Alat Laboratorium Biologi)",
+            "5.2.02.08.03.0001 (Alat Peraga Praktek Sekolah Bidang Studi:Bahasa Indonesia)",
+            "5.2.02.08.03.0002 (Belanja Modal Alat Peraga Praktek Sekolah Bidang Studi:Matematika)",
+            "5.2.02.08.03.0003 (Belanja Modal Alat Peraga Praktek Sekolah Bidang Studi:IPA Dasar)",
+            "5.2.02.08.03.0004 (Belanja Modal Alat Peraga Praktek Sekolah Bidang Studi:IPA Lanjutan)",
+            "5.2.02.08.03.0005 (Belanja Modal Alat Peraga Praktek Sekolah Bidang Studi:IPA Menengah)",
+            "5.2.02.08.03.0006 (Belanja Modal Alat Peraga Praktek Sekolah Bidang Studi:IPA Atas)",
+            "5.2.02.08.03.0007 (Belanja Modal Alat Peraga Praktek Sekolah Bidang Studi:IPS)",
+            "5.2.02.08.03.0008 (Alat Peraga Praktek Sekolah Bidang Studi:Agama)",
+            "5.2.02.08.03.0009 (Belanja Modal Alat Peraga Praktik Sekolah Bidang Studi:Keterampilan)",
+            "5.2.02.08.03.0010 (Belanja Modal Alat Peraga Praktik Sekolah Bidang Studi:Kesenian)",
+            "5.2.02.08.03.0011 (Belanja Modal Alat Peraga Praktik Sekolah Bidang Studi:Olahraga)",
+            "5.2.02.08.03.0012 (Belanja Modal Alat Peraga Praktik Sekolah Bidang Studi:PKN)",
+            "5.2.02.08.03.0013 (Belanja Modal Alat Peraga Luar Biasa (Tuna Netra, Terapi Fisik, Tuna Daksa, dan Tuna Rungu))",
+            "5.2.02.08.03.0014 (Belanja Modal Alat Peraga Kejuruan)",
+            "5.2.02.08.03.0015 (Belanja Modal Alat Peraga PAUD/TK)",
+            "5.2.02.08.03.0016 (Belanja Modal Alat Peraga Praktik Sekolah Lainnya)",
+            "5.2.02.10.01.0001 (Belanja Modal Komputer Jaringan)",
+            "5.2.02.10.01.0002 (Belanja Modal Personal Computer)",
+            "5.2.02.10.02.0001 (Belanja Modal Peralatan Mainframe)",
+            "5.2.02.10.02.0002 (Belanja Modal Peralatan Mini Computer)",
+            "5.2.02.10.02.0003 (Belanja Modal Peralatan Personal Computer)",
+            "5.2.02.10.02.0004 (Belanja Modal Peralatan Jaringan)",
+            "5.2.02.10.02.0005 (Belanja Modal Peralatan Komputer Lainnya)",
+            "5.2.02.16.01.0001 (Belanja Modal Alat Peraga Pelatihan)",
+            "5.2.02.16.01.0002 (Belanja Modal Alat Peraga Percontohan)",
+            "5.2.02.18.01.0001 (Belanja Modal Rambu Bersuar)",
+            "5.2.02.18.01.0002 (Belanja Modal Rambu Tidak Bersuar)",
+            "5.2.02.19.01.0001 (Belanja Modal Peralatan Olahraga Atletik)",
+            "5.2.02.19.01.0002 (Belanja Modal Peralatan Permainan)",
+            "5.2.02.19.01.0003 (Belanja Modal Peralatan Senam)",
+            "5.2.02.19.01.0004 (Belanja Modal Peralatan Olahraga Air)",
+            "5.2.02.19.01.0005 (Belanja Modal Peralatan Olahraga Udara)",
+            "5.2.04.02.06.0005 (Belanja Modal Bangunan Pelengkap Air Bersih/Air Baku)",
+            "5.2.04.03.05.0002 (Belanja Modal Instalasi Pembangkit Listrik Tenaga Diesel (PLTD))",
+            "5.2.04.04.02.0002 (Belanja Modal Jaringan Distribusi)",
+            "5.2.05.01.01.0001 (Belanja Modal Buku Umum)",
+            "5.2.05.01.01.0002 (Belanja Modal Buku Filsafat)",
+            "5.2.05.01.01.0003 (Belanja Modal Buku Agama)",
+            "5.2.05.01.01.0004 (Belanja Modal Buku Ilmu Sosial)",
+            "5.2.05.01.01.0005 (Belanja Modal Buku Ilmu Bahasa)",
+            "5.2.05.01.01.0006 (Belanja Modal Buku Matematika dan Pengetahuan Alam)",
+            "5.2.05.01.01.0007 (Belanja Modal Buku Ilmu Pengetahuan Praktis)",
+            "5.2.05.01.01.0008 (Belanja Modal Buku Arsitektur, Kesenian, dan Olahraga)",
+            "5.2.05.01.01.0009 (Belanja Modal Buku Geografi, Biografi, dan Sejarah)",
+            "5.2.05.01.01.0010 (Belanja Modal Serial)",
+            "5.2.05.01.02.0001 (Belanja Modal Audio Visual)",
+            "5.2.05.01.02.0002 (Belanja Modal Bentuk Mikro (Microform))",
+            "5.2.05.01.03.0001 (Belanja Modal Bahan Kartografi)",
+            "5.2.05.01.03.0002 (Belanja Modal Naskah (Manuskrip)/Asli)",
+            "5.2.05.01.03.0003 (Belanja Modal Lukisan dan Ukiran)",
+            "5.2.05.01.04.0001 (Belanja Modal Karya Musik)",
+            "5.2.05.02.01.0001 (Belanja Modal Alat Musik)",
+            "5.2.05.02.01.0002 (Belanja Modal Lukisan)",
+            "5.2.05.02.01.0003 (Belanja Modal Alat Peraga Kesenian)",
+            "5.2.05.02.02.0001 (Belanja Modal Pahatan)",
+            "5.2.05.02.02.0002 (Belanja Modal Maket, Miniatur, Replika, Foto Dokumen, dan Benda Bersejarah)",
+            "5.2.05.02.02.0003 (Belanja Modal Barang Kerajinan)"
+        ];
+
+        // --- MASTER LIST KODE KEGIATAN ---
+        const defaultKegiatanList = [
+            { kode: "02.02.01", nama: "Kegiatan pemberdayaan perpustakaan terutama untuk pengembangan minat baca peserta didik" },
+            { kode: "02.03.01", nama: "Penyusunan Kurikulum" },
+            { kode: "02.03.02", nama: "Penyusunan kurikulum kompetensi keahlian" },
+            { kode: "02.06.01", nama: "Kegiatan diskusi kolaborasi pengembangan RPP dalam Komunitas Belajar (termasuk KKG/MGMP/MGMPS/MGPMPK)" },
+            { kode: "03.01.01", nama: "Pelaksanaan Pendaftaran Peserta Didik Baru (PPDB)" },
+            { kode: "03.01.02", nama: "Pendataan ulang bagi Peserta Didik lama" },
+            { kode: "03.01.03", nama: "Pelaksanaan kegiatan orientasi siswa baru yang bersifat akademik dan pengenalan lingkungan tanpa kekerasan" },
+            { kode: "03.02.01", nama: "Pelaksanaan kegiatan publikasi berkala sekolah (Majalah Sekolah, Majalah Dinding)" },
+            { kode: "03.02.02", nama: "Pembeliaan Buku Lembar Kerja Siswa" },
+            { kode: "03.02.03", nama: "Penyediaan atau pembiayaan langganan platform perpustakaan digital" },
+            { kode: "03.03.01", nama: "Penyusunan Silabus / Tujuan Pembelajaran" },
+            { kode: "03.03.02", nama: "Pengembangan Kegiatan Literasi dan Numerasi" },
+            { kode: "03.03.04", nama: "Pengembangan pembelajaran berbasis projek (termasuk P5)" },
+            { kode: "03.03.05", nama: "Penyelenggaraan Perbaikan/Pengayaan (Remedial)" },
+            { kode: "03.03.06", nama: "Pelaksanaan Ekstrakurikuler Kepramukaan" },
+            { kode: "03.03.07", nama: "Pelaksanaan Kegiatan Ekstrakurikuler (diluar Kepramukaan)" },
+            { kode: "03.03.08", nama: "Program Pembinaan Kesiswaan dan Kepemimpinan Siswa" },
+            { kode: "03.03.10", nama: "Pengembangan program pencegahan dan penanganan kekerasan di satuan pendidikan (termasuk Program Roots)" },
+            { kode: "03.03.11", nama: "Penerapan Program Pencegahan Perundungan" },
+            { kode: "03.03.12", nama: "Penyelenggaraan: pencegahan penyalahgunaan narkotika, psikotropika, zat adiktif (narkoba), minuman keras, merokok, dan HIV AIDS" },
+            { kode: "03.03.13", nama: "Konsultasi peningkatan mutu pendidikan (Konsultan & Psikolog)" },
+            { kode: "03.03.14", nama: "Penyelenggaraan Pesantren Kilat and Kegiatan Keagamaan Sejenis" },
+            { kode: "03.03.15", nama: "Pengembangan kegiatan pelibatan orang tua/wali/keluarga di pembelajaran" },
+            { kode: "03.03.16", nama: "Penyusunan Pembagian Tugas Guru dan Jadwal Pelajaran" },
+            { kode: "03.03.17", nama: "Pembiayaan untuk partisipasi kegiatan berbagi praktik baik" },
+            { kode: "03.03.18", nama: "Pengayaan TIK untuk memfasilitasi kegiatan pembelajaran" },
+            { kode: "03.03.19", nama: "Pelaksanaan Lomba Lomba" },
+            { kode: "03.03.20", nama: "Pelaksanaan Program-Program Sekolah Lainnya" },
+            { kode: "03.03.21", nama: "Perayaan Hari Besar Agama, Nasional, dan Daerah" },
+            { kode: "03.03.22", nama: "Penyelenggaraan Pembelajaran aktif, kreatif, efektif, dan nyaman" },
+            { kode: "03.04.01", nama: "Pelaksanaan supervisi pembelajaran semua mapel/guru di sekolah" },
+            { kode: "03.04.02", nama: "Pelaksanaan Evaluasi kegiatan ekstrakurikuler" },
+            { kode: "03.05.01", nama: "Kegiatan koordinasi dan pelaporan untuk mendukung Program Prioritas Pusat (Program Indonesia Pintar, BOSP, Sekolah Penggerak, dll.)" },
+            { kode: "03.05.02", nama: "Penyelenggaraan UKS, penyediaan alat peralatan UKS dan bahan/obat-obatan penunjang kesehatan sekolah" },
+            { kode: "03.10.01", nama: "Pengembangan kerja sama industri dalam rangka peningkatan kompetensi keahlian di SMK atau SMALB" },
+            { kode: "03.10.02", nama: "Pengembangan Ruang Lingkup Skema Sertifikasi" },
+            { kode: "03.11.01", nama: "Pembelajaran terkait budaya kerja" },
+            { kode: "03.11.02", nama: "Penyelenggaraan bursa kerja khusus SMK atau SMALB" },
+            { kode: "03.11.03", nama: "Pemantauan kebekerjaan lulusan (tracer study) SMK atau SMALB" },
+            { kode: "03.11.04", nama: "Penyelenggaraan Pendidikan Kejuruan bagi Peserta Didik SMK/SMALB" },
+            { kode: "04.06.01", nama: "Pelaksanaan kegiatan komunitas belajar di satuan pendidikan" },
+            { kode: "04.06.02", nama: "Kegiatan Komunitas Belajar antar sekolah (termasuk KKG, MGMP, MGMPS, MGMPK, KKKS, atau MKKS)" },
+            { kode: "04.06.03", nama: "Pengembangan diri guru dan tenaga kependidikan materi lain di luar PMM" },
+            { kode: "04.06.04", nama: "Pengembangan diri guru and tenaga kependidikan materi lain melalui PMM" },
+            { kode: "04.06.05", nama: "Peningkatan Kompetensi Guru" },
+            { kode: "04.06.06", nama: "Peningkatan Kompetensi Kepala Sekolah" },
+            { kode: "04.06.07", nama: "Pembinaan dan Peningkatan Kompetensi Tenaga Pelaksana Sekolah (Tenaga Ekstrakurikuler, TU, Laboratorium, Perustakaan, dan UKS)" },
+            { kode: "04.06.08", nama: "Fasilitasi kepesertaan Guru dalam berbagai kegiatan prestasi guru" },
+            { kode: "04.06.09", nama: "Kegiatan Magang Guru di Sekolah Lain" },
+            { kode: "04.06.10", nama: "Peningkatan Kompetensi Guru untuk keterlibatan orangtua/wali dan masyarakat dalam pembelajaran" },
+            { kode: "04.06.11", nama: "Peningkatan Kompetensi Guru untuk pengelolaan lingkungan pembelajaran yang aman dan nyaman" },
+            { kode: "04.06.12", nama: "Peningkatan Kompetensi Guru untuk memperkuat numerasi" },
+            { kode: "04.06.13", nama: "Peningkatan Kompetensi Guru untuk memperkuat literasi" },
+            { kode: "04.06.22", nama: "Peningkatan Kompetensi Guru untuk memahami konten pembelajaran dan cara mengajarkannya" },
+            { kode: "04.06.23", nama: "Peningkatan Kompetensi Guru untuk memahami Kurikulum dan cara menggunakannya" },
+            { kode: "04.06.24", nama: "Peningkatan Kompetensi Guru untuk pengembangan diri melalui kebiasaan refleksi" },
+            { kode: "04.06.25", nama: "Peningkatan Kompetensi Guru untuk pembelajaran berorientasi pada peserta didik" },
+            { kode: "04.06.26", nama: "Peningkatan Kompetensi Guru untuk memahami kematangam moral, emosi, dan spiritual untuk berperilaku sesuai kode etik guru" },
+            { kode: "04.06.27", nama: "Peningkatan Kompetensi Guru untuk asesmen, umpan balik dan pelaporan yang berpusat pada peserta didik" },
+            { kode: "04.06.31", nama: "Peningkatan Kompetensi Guru untuk Pemahaman Profil Pelajar Pancasila: Bertakwa Kepada Tuhan YME dan Berakhlak Mulia" },
+            { kode: "04.06.32", nama: "Peningkatan Kompetensi Guru untuk Pemahaman Profil Pelajar Pancasila: Gotong Royong" },
+            { kode: "04.06.33", nama: "Peningkatan Kompetensi Guru untuk Pemahaman Profil Pelajar Pancasila: Kreativitas" },
+            { kode: "04.06.34", nama: "Peningkatan Kompetensi Guru untuk Pemahaman Profil Pelajar Pancasila: Nalar Kritis" },
+            { kode: "04.06.35", nama: "Peningkatan Kompetensi Guru untuk Pemahaman Profil Pelajar Pancasila: Kebinekaan Global" },
+            { kode: "04.06.36", nama: "Peningkatan Kompetensi Guru untuk Pemahaman Profil Pelajar Pancasila: Kemandirian" },
+            { kode: "04.06.41", nama: "Peningkatan Kompetensi Guru untuk memahami tentang perundungan, kekerasan, dan kekerasan seksual" },
+            { kode: "04.06.42", nama: "Peningkatan Kompetensi Guru untuk memahami tentang disiplin positif (dan menghindari hukuman fisik)" },
+            { kode: "04.06.43", nama: "Peningkatan Kompetensi Guru untuk memahami penyalahgunaan narkotika, psikotropika, zat adiktif (narkoba), minuman keras, merokok, dan HIV AIDS" },
+            { kode: "04.06.44", nama: "Peningkatan Kompetensi Guru untuk memahami toleransi/kesetaraan/moderasi beragama dan budaya" },
+            { kode: "04.06.45", nama: "Peningkatan Kompetensi Guru untuk memahami komitmen dan nilai-nilai kebangsaan" },
+            { kode: "04.06.46", nama: "Peningkatan Kompetensi Guru untuk memahami sikap inklusif, toleran, dan kesetaraan gender (termasuk pendidikan inklusif/disabilitas)" },
+            { kode: "05.02.01", nama: "Pemeliharaan buku/koleksi perpustakaan" },
+            { kode: "05.02.02", nama: "Pengadaan buku/koleksi perpustakaan (selain buku teks, pengayaan, dan referensi)" },
+            { kode: "05.02.03", nama: "Pengadaan Buku Teks Utama/Pendamping Peserta Didik" },
+            { kode: "05.02.04", nama: "Pengadaan Buku Teks Utama/Pendamping Guru" },
+            { kode: "05.02.05", nama: "Pengadaan buku pengayaan and referensi" },
+            { kode: "05.05.01", nama: "Penyediaan atau pembuatan media pembelajaran" },
+            { kode: "05.05.02", nama: "Pengembangan sekolah sehat, sekolah aman, sekolah ramah anak, sekolah inklusi, sekolah adiwiyata dan sejenisnya" },
+            { kode: "05.08.01", nama: "Pemeliharaan Prasarana Lahan, Bangunan dan Ruang" },
+            { kode: "05.08.02", nama: "Pengadaan Peralatan Sekolah diluar diluar komponen penyediaan alat multimedia pembelajaran" },
+            { kode: "05.08.03", nama: "Pemeliharaan Peralatan Sekolah" },
+            { kode: "05.08.04", nama: "Pengadaan Perlengkapan Sekolah diluar komponen penyediaan alat multimedia pembelajaran" },
+            { kode: "05.08.05", nama: "Pemeliharaan Perlengkapan Sekolah" },
+            { kode: "05.08.06", nama: "Penyediaan prasarana akses/fasilitas bagi Peserta Didik Penyandang Disabilitas" },
+            { kode: "05.08.07", nama: "Pengadaan Peralatan untuk menunjang pembelajaran Peserta Didik Penyandang Disabilitas" },
+            { kode: "05.08.08", nama: "Pengadaan Sarana Perlengkapan untuk mendukung Peserta Didik Disabilitas" },
+            { kode: "05.08.09", nama: "Pengadaan Perlengkapan Daya dan Jasa Sekolah (instalasi air, listrik, telepon, internet, termasuk genset/panel surya)" },
+            { kode: "05.08.10", nama: "Pemeliharaan Perlengkapan Daya dan Jasa Sekolah (instalasi air, listrik, internet, termasuk genset/panel surya)" },
+            { kode: "05.08.11", nama: "Pengadaan seragam untuk peserta didik, pendidik, dan tenaga kependidikan yang menjadi inventaris sekolah" },
+            { kode: "05.08.12", nama: "Tindakan tanggap darurat dampak bencana (tidak termasuk perbaikan setelah lewat tanggap darurat)" },
+            { kode: "05.09.01", nama: "Pengadaan Komputer Desktop/Work-station untuk Pembelajaran, Administrasi dan Perpustakaan" },
+            { kode: "05.09.02", nama: "Pengadaan Komputer Laptop, Notebook untuk Pembelajaran, Administrasi dan Perpustakaan" },
+            { kode: "05.09.04", nama: "Pengadaan Printer, Printer+Scanner, dan Scanner" },
+            { kode: "05.09.05", nama: "Pengadaan Proyektor, Layar Proyektor, dan Layar LCD/LED >= 32\"" },
+            { kode: "06.05.01", nama: "Penyusunan perencanaan program satuan pendidikan (Visi Misi Sekolah, RKJM, RKT, RKAS)" },
+            { kode: "06.05.02", nama: "Pengembangan dan Pelaksanaan Program Kerja Kepala Sekolah" },
+            { kode: "06.05.03", nama: "Pendataan Dapodik" },
+            { kode: "06.05.04", nama: "Pelaksanaan Monitoring Program/Kegiatan Sekolah" },
+            { kode: "06.05.05", nama: "Pelaksanaan Supervisi Administrasi Tata Usaha" },
+            { kode: "06.05.06", nama: "Konsumsi Rapat Kedinasan dan Tamu Sekolah (diluar kegiatan lain)" },
+            { kode: "06.05.07", nama: "Pengadaan Bahan Pembelajaran dan Praktik (termasuk Kejuruan/Bengkel)" },
+            { kode: "06.05.08", nama: "Pembelian Bahan Habis Pakai untuk mendukung pembelajaran dan administrasi sekolah (termasuk ATK, Tinta Printer, Kabel Ekstension, dsb)" },
+            { kode: "06.05.09", nama: "Pembelian bahan habis pakai/alat penunjang kebersihan dan sanitasi sekolah" },
+            { kode: "06.05.10", nama: "Pembelian Bahan Habis Pakai (termasuk Suku Cadang Alat) untuk Kegiatan Rumah Tangga Sekolah" },
+            { kode: "06.05.11", nama: "Pengelolaan dan operasional rutin sekolah dalam pembelajaran jarak jauh" },
+            { kode: "06.05.12", nama: "Pengembangan dan pemeliharaan Website Sekolah (termasuk media sosial sekolah)" },
+            { kode: "06.05.13", nama: "Pengembangan Sistem Informasi untuk menunjang Manajemen Sekolah" },
+            { kode: "06.05.14", nama: "Transportasi atau perjalanan dinas dalam rangka koordinasi dan pelaporan ke Dinas Pendidikan" },
+            { kode: "06.06.01", nama: "Kegiatan kerjasama dengan sekolah bertaraf internasional untuk peningkatan kompetensi guru" },
+            { kode: "06.07.01", nama: "Pembayaran daya listrik" },
+            { kode: "06.07.02", nama: "Penambahan daya listrik" },
+            { kode: "06.07.03", nama: "Pembayaran langganan air" },
+            { kode: "06.07.04", nama: "Pembayaran biaya telepon" },
+            { kode: "06.07.05", nama: "Pembayaran jasa internet" },
+            { kode: "06.07.06", nama: "Penambahan daya internet" },
+            { kode: "06.07.07", nama: "Pembelian Bahan Bakar Minyak/Gas untuk keperluan pembelajaran/RT Sekolah" },
+            { kode: "06.07.08", nama: "Pembayaran Retribusi keamanan dan sampah" },
+            { kode: "06.07.09", nama: "Pembayaran langganan koran dan majalah" },
+            { kode: "06.07.10", nama: "Sewa genset" },
+            { kode: "06.07.12", nama: "Belanja Sewa Rumah/Gedung/Gudang/Parkir/tanah (diluar bangunan utama sekolah, kecuali untuk Sekolah Swasta)" },
+            { kode: "07.05.01", nama: "Bea materai, administrasi bank" },
+            { kode: "07.05.02", nama: "Penggandaan laporan dan/atau surat-menyurat" },
+            { kode: "07.05.03", nama: "Penyelenggaraan sosialisasi dan pelaporan program, kegiatan hasil-hasil, dan pengelolaan keuangan sekolah" },
+            { kode: "07.05.04", nama: "Penyelenggaraan kegiatan inventarisasi dan pendokumentasian nilai aset semua sarpras sekolah pada tahun berjalan" },
+            { kode: "07.05.05", nama: "Penggalangan, pengelolaan dan pelaporan pendanaan dari pihak ketiga (masyarakat umum, dunia industri, dan CSR)" },
+            { kode: "07.05.06", nama: "Perjalanan dinas dalam rangka mengambil dana BOS di Bank (untuk sekolah terpencil)" },
+            { kode: "07.10.01", nama: "Kegiatan pemagangan guru dan/atau Peserta Didik di industri" },
+            { kode: "07.10.02", nama: "Penyelenggaraan praktik kerja industri atau lapangan bagi Peserta Didik SMK atau SMALB" },
+            { kode: "07.10.03", nama: "Penyelenggaraan kegiatan uji kompetensi kemampuan bahasa asing (termasuk bahasa inggris)" },
+            { kode: "07.10.04", nama: "Penyelenggaraan Lembaga Sertifikasi Profesi Pihak Pertama" },
+            { kode: "07.10.05", nama: "Penyelenggaraan kegiatan uji kompetensi keahlian, sertifikasi kejuruan Peserta Didik SMK atau SMALB" },
+            { kode: "07.11.01", nama: "Pengembangan Pembelajaran Teaching Factory" },
+            { kode: "07.11.02", nama: "Penyelenggaraan Kegiatan Sertifikasi Kompetensi Peserta Didik" },
+            { kode: "07.12.01", nama: "Pembayaran honor Guru/Pendidik" },
+            { kode: "07.12.02", nama: "Pembayaran honor Tenaga Kependidikan (selain pendidik)" },
+            { kode: "07.12.03", nama: "Pembayaran Honor tenaga administrasi" },
+            { kode: "07.12.04", nama: "Pembayaran honor Tenaga Penunjang atau pelaksana" },
+            { kode: "08.03.01", nama: "Seleksi Siswa Program Bilingual" },
+            { kode: "08.03.02", nama: "Seleksi Peserta Didik Program Kelas Akselerasi" },
+            { kode: "08.04.01", nama: "Persiapan, uji coba, simulasi, dan pelaksanaan Asesmen Nasional" },
+            { kode: "08.04.02", nama: "Penyiapan dan Pelaksanaan Asesmen di Awal Pembelajaran" },
+            { kode: "08.04.03", nama: "Penyusunan kisi-kisi dan penyusunan soal penilaian formatif (ulangan harian)" },
+            { kode: "08.04.04", nama: "Pelaksanaan penilaian formatif (ulangan harian)" },
+            { kode: "08.04.05", nama: "Penyusunan kisi-kisi dan penyusunan soal penilaian sumatif (ulangan tengah semester/akhir semester/kenaikan kelas)" },
+            { kode: "08.04.06", nama: "Pelaksanaan penilaian sumatif (ulangan tengah semester/akhir semester/kenaikan kelas)" },
+            { kode: "08.04.07", nama: "Penyusunan Kisi-Kisi dan Penyusunan Soal Penilaian/Asesmen Sekolah (Akhir Sekolah)" },
+            { kode: "08.04.08", nama: "Penyiapan, Uji Coba, dan Pelaksanaan Penilaian/Asesmen Sekolah (Akhir Sekolah) - Termasuk Asesmen Sekolah Berbasis Komputer" },
+            { kode: "08.04.09", nama: "Penyusunan Kriteria Kenaikan Kelas" },
+            { kode: "08.04.10", nama: "Penyusunan Kompetensi Ketuntasan Minimal" },
+            { kode: "08.04.11", nama: "Pengembangan Perangkat Asesmen Kejuruan" },
+            { kode: "08.06.01", nama: "Fasilitasi pengembangan kompetensi guru melalui diseminasi PSP (IHT, Pelatihan, Penugasan, Pengembangan Portofolio, Pelaksanaan P5, dan Workshop)" }
+        ];
+
+        let appState = {
+            profil: {
+                nama: "SD Negeri 1 Tanggung",
+                tahunAnggaran: "2026", 
+                npsn: "20310293",
+                kepsek: "Sri Hartati, S.Pd.",
+                nipKepsek: "19750412 199903 2 001",
+                bendahara: "Budi Setiawan, S.E.",
+                nipBendahara: "19871105 201201 1 002",
+                alamat: "Jl. Merdeka No. 45, Tanggung, Kec. Grobogan, Jawa Tengah",
+                paguSiswa: 240,
+                paguSatuan: 950000,
+                paguTambahan: 0
+            },
+            program: [
+                "Pengembangan Kompetensi Lulusan",
+                "Pengembangan Standar Isi",
+                "Pengembangan Standar Proses",
+                "Pengembangan Pendidik & Tenaga Kependidikan",
+                "Pengembangan Sarana Prasarana Sekolah",
+                "Pengembangan Standar Pengelolaan",
+                "Pengembangan Standar Pembiayaan",
+                "Pengembangan & Implementasi Sistem Penilaian"
+            ],
+            rekening: [...defaultRekeningList],
+            kegiatan: [...defaultKegiatanList],
+            ssh: [
+                { nama: "Kertas HVS A4 80gr Sinar Dunia", harga: 55000, satuan: "Rim" },
+                { nama: "Kertas HVS F4 80gr Sinar Dunia", harga: 63000, satuan: "Rim" },
+                { nama: "Bolpoint Standard AE7", harga: 25000, satuan: "Pack" },
+                { nama: "Buku Tulis Siswa Kiky 38 lbr", harga: 42000, satuan: "Pack" },
+                { nama: "Sapu Ijuk Pembersih Lantai", harga: 18000, satuan: "Pcs" },
+                { nama: "Buku Tematik Buku Umum Siswa", harga: 35000, satuan: "Eks" },
+                { nama: "Printer Epson L3210 All in One", harga: 2450000, satuan: "Unit" }
+            ],
+            drafts: [
+                {
+                    kode: "02.03.01",
+                    program: "Pengembangan Standar Isi",
+                    rekening: "5.1.02.01.01.0024 (Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor)",
+                    uraian: "Penyusunan dokumen KOSP kurikulum sekolah tahun pelajaran baru",
+                    harga: 125000,
+                    distribusi: {
+                        Jan: 0, Feb: 0, Mar: 0, Apr: 0, Mei: 0, Jun: 5,
+                        Jul: 5, Agu: 0, Sep: 0, Okt: 0, Nov: 0, Des: 0
+                    },
+                    realisasiSpj: {
+                        Jan: 0, Feb: 0, Mar: 0, Apr: 0, Mei: 0, Jun: 5,
+                        Jul: 5, Agu: 0, Sep: 0, Okt: 0, Nov: 0, Des: 0
+                    }
+                },
+                {
+                    kode: "05.02.03",
+                    program: "Pengembangan Sarana Prasarana Sekolah",
+                    rekening: "5.2.05.01.01.0001 (Belanja Modal Buku Umum)",
+                    uraian: "Pengadaan Buku Pegangan Siswa Kelas III Utama",
+                    harga: 35000,
+                    distribusi: {
+                        Jan: 0, Feb: 0, Mar: 0, Apr: 100, Mei: 0, Jun: 0,
+                        Jul: 0, Agu: 0, Sep: 100, Okt: 0, Nov: 0, Des: 0
+                    },
+                    realisasiSpj: {
+                        Jan: 0, Feb: 0, Mar: 0, Apr: 100, Mei: 0, Jun: 0,
+                        Jul: 0, Agu: 0, Sep: 100, Okt: 0, Nov: 0, Des: 0
+                    }
+                },
+                {
+                    kode: "06.07.05",
+                    program: "Pengembangan Standar Pengelolaan",
+                    rekening: "5.1.02.02.01.0063 (Belanja Kawat/Faksimili/Internet/TV Berlangganan)",
+                    uraian: "Tagihan koneksi Wifi Indihome sekolah",
+                    harga: 450000,
+                    distribusi: {
+                        Jan: 1, Feb: 1, Mar: 1, Apr: 1, Mei: 1, Jun: 1,
+                        Jul: 1, Agu: 1, Sep: 1, Okt: 1, Nov: 1, Des: 1
+                    },
+                    realisasiSpj: {
+                        Jan: 1, Feb: 1, Mar: 1, Apr: 1, Mei: 1, Jun: 1,
+                        Jul: 1, Agu: 1, Sep: 1, Okt: 1, Nov: 1, Des: 1
+                    }
+                }
+            ]
+        };
+
+        // --- STREAMING_CHUNK: Mengaktifkan penyimpanan lokal... ---
+        // --- LOAD FROM LOCAL STORAGE IF AVAILABLE ---
+        const localData = localStorage.getItem("rkas_sdn1tanggung_v1_updated");
+        if (localData) {
+            try {
+                const parsed = JSON.parse(localData);
+                parsed.kegiatan = [...defaultKegiatanList];
+                parsed.rekening = [...defaultRekeningList];
+                appState = parsed;
+            } catch(e) {
+                console.error("Gagal memuat dari penyimpanan lokal.");
+            }
+        } else {
+            saveToLocalStorage();
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem("rkas_sdn1tanggung_v1_updated", JSON.stringify(appState));
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toastNotification");
+            const text = document.getElementById("toastText");
+            text.innerText = message;
+            toast.classList.remove("hidden");
+            toast.classList.add("flex");
+            setTimeout(() => {
+                toast.classList.add("hidden");
+                toast.classList.remove("flex");
+            }, 3000);
+        }
+
+        function rupiah(number) {
+            return new Intl.NumberFormat("id-ID", {
+                style: "currency",
+                currency: "IDR",
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(number);
+        }
+
+        function calculateRowTotalVol(draftItem) {
+            return Object.values(draftItem.distribusi).reduce((a, b) => a + (b || 0), 0);
+        }
+
+        function calculateRowTotalJumlah(draftItem) {
+            return calculateRowTotalVol(draftItem) * draftItem.harga;
+        }
+
+        function updateHeaderYearDirect(yearValue) {
+            const finalYear = yearValue.trim() || "2026";
+            appState.profil.tahunAnggaran = finalYear;
+            document.getElementById("currentYearDisplay").innerText = "Tahun Anggaran: " + finalYear;
+            
+            const labels = document.querySelectorAll(".headerYearLabel");
+            labels.forEach(lbl => {
+                lbl.innerText = finalYear;
+            });
+        }
+
+        // --- STREAMING_CHUNK: Navigasi Menu Utama... ---
+        // --- NAVIGATION HANDLERS ---
+        function switchTab(tabId) {
+            document.querySelectorAll("section[id^='tab-']").forEach(sec => sec.classList.add("hidden"));
+            document.querySelectorAll("aside button").forEach(btn => {
+                btn.className = "w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors";
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove("hidden");
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) {
+                activeBtn.className = "w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg bg-indigo-50 text-indigo-700 transition-colors";
+            }
+
+            const currentYear = appState.profil.tahunAnggaran || "2026";
+            updateHeaderYearDirect(currentYear);
+
+            if (tabId === 'dashboard') {
+                loadDashboardData();
+            } else if (tabId === 'sekolah') {
+                loadProfileForm();
+            } else if (tabId === 'penganggaran') {
+                loadDraftTable();
+            } else if (tabId === 'penatausahaan') {
+                loadSPJData();
+            } else if (tabId === 'rekapan') {
+                loadRekapanData();
+            } else if (tabId === 'pengaturan') {
+                loadPengaturanData();
+            }
+        }
+
+        window.onload = function() {
+            lucide.createIcons();
+            const initialYear = appState.profil.tahunAnggaran || "2026";
+            updateHeaderYearDirect(initialYear);
+            switchTab('dashboard');
+
+            document.addEventListener("click", function(event) {
+                const searchKegInput = document.getElementById("mKodeSearch");
+                const searchRekInput = document.getElementById("mRekeningSearch");
+                const kegDropdown = document.getElementById("mKegiatanDropdown");
+                const rekDropdown = document.getElementById("mRekeningDropdown");
+
+                if (searchKegInput && kegDropdown && !searchKegInput.contains(event.target) && !kegDropdown.contains(event.target)) {
+                    kegDropdown.classList.add("hidden");
+                }
+                if (searchRekInput && rekDropdown && !searchRekInput.contains(event.target) && !rekDropdown.contains(event.target)) {
+                    rekDropdown.classList.add("hidden");
+                }
+            });
+        };
+
+        // --- TAB 1: DASHBOARD ---
+        function loadDashboardData() {
+            const totalPagu = (appState.profil.paguSiswa * appState.profil.paguSatuan) + parseInt(appState.profil.paguTambahan || 0);
+            
+            let totalRencana = 0;
+            let totalTahap1 = 0;
+            let totalTahap2 = 0;
+            let monthlyTotals = { Jan:0, Feb:0, Mar:0, Apr:0, Mei:0, Jun:0, Jul:0, Agu:0, Sep:0, Okt:0, Nov:0, Des:0 };
+            
+            let programAllocations = {};
+            appState.program.forEach(p => {
+                programAllocations[p] = { count: 0, total: 0, t1: 0, t2: 0 };
+            });
+
+            let totalRealisasi = 0;
+
+            appState.drafts.forEach(item => {
+                const rowVol = calculateRowTotalVol(item);
+                const rowJum = rowVol * item.harga;
+                totalRencana += rowJum;
+
+                const volT1 = (item.distribusi.Jan||0) + (item.distribusi.Feb||0) + (item.distribusi.Mar||0) + (item.distribusi.Apr||0) + (item.distribusi.Mei||0) + (item.distribusi.Jun||0);
+                totalTahap1 += volT1 * item.harga;
+
+                const volT2 = (item.distribusi.Jul||0) + (item.distribusi.Agu||0) + (item.distribusi.Sep||0) + (item.distribusi.Okt||0) + (item.distribusi.Nov||0) + (item.distribusi.Des||0);
+                totalTahap2 += volT2 * item.harga;
+
+                Object.keys(monthlyTotals).forEach(m => {
+                    monthlyTotals[m] += (item.distribusi[m] || 0) * item.harga;
+                });
+
+                if (programAllocations[item.program]) {
+                    programAllocations[item.program].count += 1;
+                    programAllocations[item.program].total += rowJum;
+                    programAllocations[item.program].t1 += volT1 * item.harga;
+                    programAllocations[item.program].t2 += volT2 * item.harga;
+                }
+
+                Object.keys(item.realisasiSpj || {}).forEach(m => {
+                    totalRealisasi += (item.realisasiSpj[m] || 0) * item.harga;
+                });
+            });
+
+            const sisaPagu = totalPagu - totalRencana;
+            const realisasiPersen = totalRencana > 0 ? Math.round((totalRealisasi / totalRencana) * 100) : 0;
+
+            document.getElementById("dashPagu").innerText = rupiah(totalPagu);
+            document.getElementById("dashRencana").innerText = rupiah(totalRencana);
+            document.getElementById("dashSisa").innerText = rupiah(sisaPagu);
+            document.getElementById("dashRealisasiPersen").innerText = `${realisasiPersen}%`;
+
+            const sisaDom = document.getElementById("dashSisa");
+            if (sisaPagu < 0) {
+                sisaDom.className = "text-xl font-bold text-rose-600";
+                sisaDom.innerText = `${rupiah(sisaPagu)} (Defisit!)`;
+            } else {
+                sisaDom.className = "text-xl font-bold text-emerald-600";
+            }
+
+            const t1Percent = totalRencana > 0 ? Math.round((totalTahap1 / totalRencana) * 100) : 0;
+            const t2Percent = totalRencana > 0 ? Math.round((totalTahap2 / totalRencana) * 100) : 0;
+
+            document.getElementById("dashTahap1Val").innerText = `${rupiah(totalTahap1)} (${t1Percent}%)`;
+            document.getElementById("dashTahap1Bar").style.width = `${t1Percent}%`;
+            
+            document.getElementById("dashTahap2Val").innerText = `${rupiah(totalTahap2)} (${t2Percent}%)`;
+            document.getElementById("dashTahap2Bar").style.width = `${t2Percent}%`;
+
+            const maxVal = Math.max(...Object.values(monthlyTotals), 1000000);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const monthKeys = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            
+            let chartHtml = '';
+            monthKeys.forEach((m, idx) => {
+                const val = monthlyTotals[m];
+                const pct = (val / maxVal) * 100;
+                chartHtml += `
+                    <div class="flex flex-col items-center h-full justify-end group relative">
+                        <div class="absolute bottom-full mb-1 hidden group-hover:block bg-indigo-950 text-white text-[10px] p-2 rounded-lg shadow-md whitespace-nowrap z-10">
+                            ${months[idx]}: <strong class="text-amber-300">${rupiah(val)}</strong>
+                        </div>
+                        <div class="w-full ${idx < 6 ? 'bg-indigo-600' : 'bg-orange-500'} rounded-t-md hover:opacity-80 transition-all cursor-pointer" style="height: ${pct}%"></div>
+                    </div>
+                `;
+            });
+            document.getElementById("monthlyChartContainer").innerHTML = chartHtml;
+
+            let progTableHtml = '';
+            let hasProgData = false;
+            Object.keys(programAllocations).forEach(pName => {
+                const item = programAllocations[pName];
+                if (item.total > 0) {
+                    hasProgData = true;
+                    progTableHtml += `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="p-3 font-semibold text-slate-800">${pName}</td>
+                            <td class="p-3 text-slate-500">${item.count} Uraian Belanja</td>
+                            <td class="p-3 font-bold text-slate-900">${rupiah(item.total)}</td>
+                            <td class="p-3 text-teal-700 font-medium">${rupiah(item.t1)}</td>
+                            <td class="p-3 text-orange-600 font-medium">${rupiah(item.t2)}</td>
+                        </tr>
+                    `;
+                }
+            });
+            if (!hasProgData) {
+                progTableHtml = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data program yang terinput.</td></tr>`;
+            }
+            document.getElementById("dashProgramSummary").innerHTML = progTableHtml;
+        }
+
+        // --- TAB 2: PROFIL SEKOLAH ---
+        function loadProfileForm() {
+            document.getElementById("profNama").value = appState.profil.nama;
+            document.getElementById("profTahunAnggaran").value = appState.profil.tahunAnggaran || "2026";
+            document.getElementById("profNpsn").value = appState.profil.npsn;
+            document.getElementById("profKepsek").value = appState.profil.kepsek;
+            document.getElementById("profNipKepsek").value = appState.profil.nipKepsek;
+            document.getElementById("profBendahara").value = appState.profil.bendahara;
+            document.getElementById("profNipBendahara").value = appState.profil.nipBendahara;
+            document.getElementById("profAlamat").value = appState.profil.alamat;
+
+            document.getElementById("paguSiswa").value = appState.profil.paguSiswa;
+            document.getElementById("paguSatuan").value = appState.profil.paguSatuan;
+            document.getElementById("paguTambahan").value = appState.profil.paguTambahan;
+            
+            recalculatePagu();
+        }
+
+        function recalculatePagu() {
+            const siswa = parseInt(document.getElementById("paguSiswa").value || 0);
+            const satuan = parseInt(document.getElementById("paguSatuan").value || 0);
+            const tambah = parseInt(document.getElementById("paguTambahan").value || 0);
+
+            const reguler = siswa * satuan;
+            const total = reguler + tambah;
+
+            document.getElementById("paguRegulerDisplay").innerText = rupiah(reguler);
+            document.getElementById("paguKinerjaDisplay").innerText = rupiah(tambah);
+            document.getElementById("paguTotalDisplay").innerText = rupiah(total);
+        }
+
+        function saveProfile() {
+            appState.profil.nama = document.getElementById("profNama").value;
+            appState.profil.tahunAnggaran = document.getElementById("profTahunAnggaran").value.trim() || "2026";
+            appState.profil.npsn = document.getElementById("profNpsn").value;
+            appState.profil.kepsek = document.getElementById("profKepsek").value;
+            appState.profil.nipKepsek = document.getElementById("profNipKepsek").value;
+            appState.profil.bendahara = document.getElementById("profBendahara").value;
+            appState.profil.nipBendahara = document.getElementById("profNipBendahara").value;
+            appState.profil.alamat = document.getElementById("profAlamat").value;
+
+            saveToLocalStorage();
+            updateHeaderYearDirect(appState.profil.tahunAnggaran);
+            showToast("Informasi Profil Sekolah & Tahun Anggaran berhasil disimpan.");
+        }
+
+        function savePagu() {
+            appState.profil.paguSiswa = parseInt(document.getElementById("paguSiswa").value || 0);
+            appState.profil.paguSatuan = parseInt(document.getElementById("paguSatuan").value || 0);
+            appState.profil.paguTambahan = parseInt(document.getElementById("paguTambahan").value || 0);
+
+            saveToLocalStorage();
+            showToast("Informasi Pagu Anggaran berhasil diupdate.");
+            loadDashboardData();
+        }
+
+        // --- TAB 3: PENGANGGARAN ---
+        function loadDraftTable() {
+            const filterProg = document.getElementById("filterProgram");
+            const savedSelectedVal = filterProg.value;
+
+            let options = '<option value="">-- Semua Program Kegiatan --</option>';
+            appState.program.forEach(p => {
+                options += `<option value="${p}" ${savedSelectedVal === p ? 'selected' : ''}>${p}</option>`;
+            });
+            filterProg.innerHTML = options;
+
+            const totalPagu = (appState.profil.paguSiswa * appState.profil.paguSatuan) + parseInt(appState.profil.paguTambahan || 0);
+            let totalRencana = 0;
+            appState.drafts.forEach(d => {
+                totalRencana += calculateRowTotalJumlah(d);
+            });
+            const sisa = totalPagu - totalRencana;
+
+            document.getElementById("budgetLimitVal").innerText = rupiah(totalPagu);
+            document.getElementById("budgetPlannedVal").innerText = rupiah(totalRencana);
+            document.getElementById("budgetRemainingVal").innerText = rupiah(sisa);
+
+            const remDom = document.getElementById("budgetRemainingVal");
+            if (sisa < 0) {
+                remDom.className = "text-rose-600 font-bold";
+            } else {
+                remDom.className = "text-emerald-600 font-bold";
+            }
+
+            filterDraftTable();
+        }
+
+        // --- STREAMING_CHUNK: Penyaringan data draf RKAS... ---
+        function filterDraftTable() {
+            const keyword = document.getElementById("searchKeyword").value.toLowerCase();
+            const progFilter = document.getElementById("filterProgram").value;
+
+            const tbody = document.getElementById("rkasDraftBody");
+            tbody.innerHTML = "";
+
+            let totalVolSum = 0;
+            let totalJumlahSum = 0;
+
+            let monthlySums = {
+                JanVol:0, JanJum:0, FebVol:0, FebJum:0, MarVol:0, MarJum:0, AprVol:0, AprJum:0, MeiVol:0, MeiJum:0, JunVol:0, JunJum:0,
+                JulVol:0, JulJum:0, AguVol:0, AguJum:0, SepVol:0, SepJum:0, OktVol:0, OktJum:0, NovVol:0, NovJum:0, DesVol:0, DesJum:0
+            };
+
+            appState.drafts.forEach((item, index) => {
+                const matchKeyword = item.uraian.toLowerCase().includes(keyword) || 
+                                     item.kode.toLowerCase().includes(keyword) || 
+                                     item.program.toLowerCase().includes(keyword) || 
+                                     item.rekening.toLowerCase().includes(keyword);
+                
+                const matchProgram = progFilter === "" || item.program === progFilter;
+
+                if (matchKeyword && matchProgram) {
+                    const volTotal = calculateRowTotalVol(item);
+                    const jumlahAkhir = volTotal * item.harga;
+
+                    totalVolSum += volTotal;
+                    totalJumlahSum += jumlahAkhir;
+
+                    const mKeys = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+                    mKeys.forEach(m => {
+                        const mVol = item.distribusi[m] || 0;
+                        const mJum = mVol * item.harga;
+                        monthlySums[`${m}Vol`] += mVol;
+                        monthlySums[`${m}Jum`] += mJum;
+                    });
+
+                    const row = document.createElement("tr");
+                    row.className = "hover:bg-slate-50 border-b border-slate-150 align-middle text-slate-800 transition-colors";
+                    
+                    row.innerHTML = `
+                        <td class="p-2 border-r border-slate-200 text-center font-mono font-semibold">${item.kode}</td>
+                        <td class="p-2 border-r border-slate-200 font-medium max-w-[176px] truncate" title="${item.program}">${item.program}</td>
+                        <td class="p-2 border-r border-slate-200 text-slate-500 text-[11px] max-w-[144px] truncate" title="${item.rekening}">${item.rekening}</td>
+                        <td class="p-2 border-r border-slate-200 font-semibold text-slate-900 max-w-[208px] truncate" title="${item.uraian}">${item.uraian}</td>
+                        <td class="p-2 border-r border-slate-200 text-right text-slate-600 font-mono">${rupiah(item.harga)}</td>
+                        <td class="p-2 border-r border-slate-200 text-center font-bold text-indigo-700 bg-indigo-50/20">${volTotal}</td>
+                        <td class="p-2 border-r border-slate-200 text-right font-bold text-slate-900 font-mono">${rupiah(jumlahAkhir)}</td>
+                        
+                        <td class="p-1.5 border-r border-teal-800/20 bg-teal-50/10 text-center">${item.distribusi.Jan || 0}</td>
+                        <td class="p-1.5 border-r border-teal-800/40 bg-teal-50/20 text-right font-mono text-teal-800">${item.distribusi.Jan ? rupiah(item.distribusi.Jan * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-teal-800/20 bg-teal-50/10 text-center">${item.distribusi.Feb || 0}</td>
+                        <td class="p-1.5 border-r border-teal-800/40 bg-teal-50/20 text-right font-mono text-teal-800">${item.distribusi.Feb ? rupiah(item.distribusi.Feb * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-teal-800/20 bg-teal-50/10 text-center">${item.distribusi.Mar || 0}</td>
+                        <td class="p-1.5 border-r border-teal-800/40 bg-teal-50/20 text-right font-mono text-teal-800">${item.distribusi.Mar ? rupiah(item.distribusi.Mar * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-teal-800/20 bg-teal-50/10 text-center">${item.distribusi.Apr || 0}</td>
+                        <td class="p-1.5 border-r border-teal-800/40 bg-teal-50/20 text-right font-mono text-teal-800">${item.distribusi.Apr ? rupiah(item.distribusi.Apr * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-teal-800/20 bg-teal-50/10 text-center">${item.distribusi.Mei || 0}</td>
+                        <td class="p-1.5 border-r border-teal-800/40 bg-teal-50/20 text-right font-mono text-teal-800">${item.distribusi.Mei ? rupiah(item.distribusi.Mei * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-teal-800/20 bg-teal-50/10 text-center">${item.distribusi.Jun || 0}</td>
+                        <td class="p-1.5 border-r border-teal-800 bg-teal-50/30 text-right font-mono text-teal-900 font-bold">${item.distribusi.Jun ? rupiah(item.distribusi.Jun * item.harga) : '-'}</td>
+                        
+                        <td class="p-1.5 border-r border-orange-900/10 bg-orange-50/10 text-center">${item.distribusi.Jul || 0}</td>
+                        <td class="p-1.5 border-r border-orange-900/20 bg-orange-50/15 text-right font-mono text-orange-800">${item.distribusi.Jul ? rupiah(item.distribusi.Jul * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-orange-900/10 bg-orange-50/10 text-center">${item.distribusi.Agu || 0}</td>
+                        <td class="p-1.5 border-r border-orange-900/20 bg-orange-50/15 text-right font-mono text-orange-800">${item.distribusi.Agu ? rupiah(item.distribusi.Agu * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-orange-900/10 bg-orange-50/10 text-center">${item.distribusi.Sep || 0}</td>
+                        <td class="p-1.5 border-r border-orange-900/20 bg-orange-50/15 text-right font-mono text-orange-800">${item.distribusi.Sep ? rupiah(item.distribusi.Sep * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-orange-900/10 bg-orange-50/10 text-center">${item.distribusi.Okt || 0}</td>
+                        <td class="p-1.5 border-r border-orange-900/20 bg-orange-50/15 text-right font-mono text-orange-800">${item.distribusi.Okt ? rupiah(item.distribusi.Okt * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-orange-900/10 bg-orange-50/10 text-center">${item.distribusi.Nov || 0}</td>
+                        <td class="p-1.5 border-r border-orange-900/20 bg-orange-50/15 text-right font-mono text-orange-800">${item.distribusi.Nov ? rupiah(item.distribusi.Nov * item.harga) : '-'}</td>
+                        <td class="p-1.5 border-r border-orange-900/10 bg-orange-50/10 text-center">${item.distribusi.Des || 0}</td>
+                        <td class="p-1.5 text-right font-mono text-orange-900 font-bold bg-orange-50/25">${item.distribusi.Des ? rupiah(item.distribusi.Des * item.harga) : '-'}</td>
+                        
+                        <td class="p-2 border-l border-slate-200 text-center bg-slate-50 sticky right-0">
+                            <div class="flex items-center justify-center gap-1">
+                                <button onclick="insertSimilarDraftItem(${index})" class="p-1 text-emerald-600 hover:bg-emerald-100 rounded transition-colors" title="Sisipkan Item Sejenis">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="editDraftItem(${index})" class="p-1 text-blue-600 hover:bg-blue-100 rounded transition-colors" title="Edit Rencana">
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteDraftItem(${index})" class="p-1 text-rose-600 hover:bg-rose-100 rounded transition-colors" title="Hapus">
+                                    <i data-lucide="trash" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                }
+            });
+
+            if (tbody.children.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="32" class="p-6 text-center text-slate-400 font-medium">
+                            Tidak ada rincian uraian yang sesuai kriteria pencarian / filter Anda.
+                        </td>
+                    </tr>
+                `;
+            }
+
+            document.getElementById("totalVolSum").innerText = totalVolSum;
+            document.getElementById("totalJumlahSum").innerText = rupiah(totalJumlahSum);
+
+            const mKeys = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            mKeys.forEach(m => {
+                document.getElementById(`t${m}Vol`).innerText = monthlySums[`${m}Vol`];
+                document.getElementById(`t${m}Jum`).innerText = rupiah(monthlySums[`${m}Jum`]);
+            });
+
+            lucide.createIcons();
+        }
+
+        // --- AUTOCOMPLETE LOOKUP HANDLERS ---
+        function mapCodeToProgram(code) {
+            if (!code) return appState.program[2]; 
+            const prefix = code.split('.')[0];
+            switch(prefix) {
+                case '01': return "Pengembangan Kompetensi Lulusan";
+                case '02': return "Pengembangan Standar Isi";
+                case '03': return "Pengembangan Standar Proses";
+                case '04': return "Pengembangan Pendidik & Tenaga Kependidikan";
+                case '05': return "Pengembangan Sarana Prasarana Sekolah";
+                case '06': return "Pengembangan Standar Pengelolaan";
+                case '07': return "Pengembangan Standar Pembiayaan";
+                case '08': return "Pengembangan & Implementasi Sistem Penilaian";
+                default: return "Pengembangan Standar Proses";
+            }
+        }
+
+        function showKegiatanDropdown() {
+            const dropdown = document.getElementById("mKegiatanDropdown");
+            dropdown.classList.remove("hidden");
+            filterKegiatanDropdown();
+        }
+
+        function filterKegiatanDropdown() {
+            const query = document.getElementById("mKodeSearch").value.toLowerCase();
+            const dropdown = document.getElementById("mKegiatanDropdown");
+            dropdown.innerHTML = "";
+
+            const filtered = appState.kegiatan.filter(k => 
+                k.kode.includes(query) || k.nama.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-400 italic">Kegiatan tidak ditemukan</div>`;
+                return;
+            }
+
+            filtered.forEach(k => {
+                const item = document.createElement("div");
+                item.className = "p-3 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors";
+                item.innerHTML = `<strong class="text-indigo-600 font-mono">${k.kode}</strong> - ${k.nama}`;
+                item.onclick = function() {
+                    document.getElementById("mKodeSearch").value = `${k.kode} - ${k.nama}`;
+                    document.getElementById("mKode").value = k.kode;
+                    
+                    const predictedProgram = mapCodeToProgram(k.kode);
+                    document.getElementById("mProgram").value = predictedProgram;
+                    
+                    dropdown.classList.add("hidden");
+                };
+                dropdown.appendChild(item);
+            });
+        }
+
+        function showRekeningDropdown() {
+            const dropdown = document.getElementById("mRekeningDropdown");
+            dropdown.classList.remove("hidden");
+            filterRekeningDropdown();
+        }
+
+        function filterRekeningDropdown() {
+            const query = document.getElementById("mRekeningSearch").value.toLowerCase();
+            const dropdown = document.getElementById("mRekeningDropdown");
+            dropdown.innerHTML = "";
+
+            const filtered = appState.rekening.filter(r => 
+                r.toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-400 italic">Rekening tidak ditemukan</div>`;
+                return;
+            }
+
+            filtered.forEach(r => {
+                const item = document.createElement("div");
+                item.className = "p-3 text-xs text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors font-mono";
+                item.innerText = r;
+                item.onclick = function() {
+                    document.getElementById("mRekeningSearch").value = r;
+                    document.getElementById("mRekening").value = r;
+                    dropdown.classList.add("hidden");
+                };
+                dropdown.appendChild(item);
+            });
+        }
+
+        // --- MODAL INTERACTIVE LOGIC ---
+        function openAddModal() {
+            document.getElementById("modalTitle").innerText = "Tambah Uraian Kegiatan RKAS";
+            document.getElementById("editIndex").value = "";
+            
+            document.getElementById("mKodeSearch").value = "";
+            document.getElementById("mKode").value = "";
+            document.getElementById("mRekeningSearch").value = "";
+            document.getElementById("mRekening").value = "";
+            document.getElementById("mUraian").value = "";
+            document.getElementById("mHarga").value = "0";
+            
+            populateModalDropdowns();
+
+            const vols = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            vols.forEach(m => document.getElementById(`m${m}`).value = "0");
+
+            recalcModalSums();
+            document.getElementById("itemModal").classList.remove("hidden");
+        }
+
+        function populateModalDropdowns() {
+            const mProg = document.getElementById("mProgram");
+            mProg.innerHTML = "";
+            appState.program.forEach(p => {
+                mProg.innerHTML += `<option value="${p}">${p}</option>`;
+            });
+
+            const mSsh = document.getElementById("mSshSelect");
+            mSsh.innerHTML = '<option value="">-- Gunakan Tarif SSH Sekolah --</option>';
+            appState.ssh.forEach((s, idx) => {
+                mSsh.innerHTML += `<option value="${idx}">${s.nama} (${rupiah(s.harga)} / ${s.satuan})</option>`;
+            });
+        }
+
+        function applySshToModal() {
+            const sshIdx = document.getElementById("mSshSelect").value;
+            if (sshIdx !== "") {
+                const sshItem = appState.ssh[sshIdx];
+                document.getElementById("mUraian").value = sshItem.nama;
+                document.getElementById("mHarga").value = sshItem.harga;
+                recalcModalSums();
+            }
+        }
+
+        function recalcModalSums() {
+            const harga = parseInt(document.getElementById("mHarga").value || 0);
+            
+            let totalVol = 0;
+            const vols = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            vols.forEach(m => {
+                totalVol += parseInt(document.getElementById(`m${m}`).value || 0);
+            });
+
+            const totalJumlah = totalVol * harga;
+
+            document.getElementById("mTotalVolDisplay").innerText = totalVol;
+            document.getElementById("mJumlahAkhirDisplay").innerText = rupiah(totalJumlah);
+        }
+
+        function closeModal() {
+            document.getElementById("itemModal").classList.add("hidden");
+        }
+
+        function saveModalItem() {
+            const kode = document.getElementById("mKode").value.trim();
+            const program = document.getElementById("mProgram").value;
+            const rekening = document.getElementById("mRekening").value;
+            const uraian = document.getElementById("mUraian").value.trim();
+            const harga = parseInt(document.getElementById("mHarga").value || 0);
+            const editIdx = document.getElementById("editIndex").value;
+
+            if (!kode || !uraian || !rekening) {
+                showToast("Kode Kegiatan, Rekening & Uraian tidak boleh kosong.");
+                return;
+            }
+
+            const vols = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            let distribusi = {};
+            vols.forEach(m => {
+                distribusi[m] = parseInt(document.getElementById(`m${m}`).value || 0);
+            });
+
+            if (editIdx === "") {
+                let realisasiSpj = { ...distribusi };
+                
+                appState.drafts.push({
+                    kode, program, rekening, uraian, harga, distribusi, realisasiSpj
+                });
+                showToast("Berhasil menambahkan uraian draft baru.");
+            } else {
+                const idx = parseInt(editIdx);
+                appState.drafts[idx].kode = kode;
+                appState.drafts[idx].program = program;
+                appState.drafts[idx].rekening = rekening;
+                appState.drafts[idx].uraian = uraian;
+                appState.drafts[idx].harga = harga;
+                appState.drafts[idx].distribusi = distribusi;
+                if (!appState.drafts[idx].realisasiSpj) {
+                    appState.drafts[idx].realisasiSpj = { ...distribusi };
+                }
+                showToast("Uraian draft berhasil diperbarui.");
+            }
+
+            saveToLocalStorage();
+            closeModal();
+            loadDraftTable();
+        }
+
+        function editDraftItem(index) {
+            const item = appState.drafts[index];
+            
+            document.getElementById("modalTitle").innerText = "Edit Uraian Kegiatan RKAS";
+            document.getElementById("editIndex").value = index;
+
+            populateModalDropdowns();
+
+            const matchingKegiatan = appState.kegiatan.find(k => k.kode === item.kode);
+            document.getElementById("mKodeSearch").value = matchingKegiatan ? `${matchingKegiatan.kode} - ${matchingKegiatan.nama}` : item.kode;
+            document.getElementById("mKode").value = item.kode;
+
+            document.getElementById("mRekeningSearch").value = item.rekening;
+            document.getElementById("mRekening").value = item.rekening;
+
+            document.getElementById("mProgram").value = item.program;
+            document.getElementById("mUraian").value = item.uraian;
+            document.getElementById("mHarga").value = item.harga;
+
+            const vols = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            vols.forEach(m => {
+                document.getElementById(`m${m}`).value = item.distribusi[m] || 0;
+            });
+
+            recalcModalSums();
+            document.getElementById("itemModal").classList.remove("hidden");
+        }
+
+        function insertSimilarDraftItem(index) {
+            const sourceItem = appState.drafts[index];
+            
+            document.getElementById("modalTitle").innerText = "Sisipkan Uraian Baru (Kegiatan & Rekening Sama)";
+            document.getElementById("editIndex").value = ""; 
+
+            populateModalDropdowns();
+
+            document.getElementById("mKode").value = sourceItem.kode;
+            const matchingKegiatan = appState.kegiatan.find(k => k.kode === sourceItem.kode);
+            document.getElementById("mKodeSearch").value = matchingKegiatan ? `${matchingKegiatan.kode} - ${matchingKegiatan.nama}` : sourceItem.kode;
+
+            document.getElementById("mRekening").value = sourceItem.rekening;
+            document.getElementById("mRekeningSearch").value = sourceItem.rekening;
+
+            document.getElementById("mProgram").value = sourceItem.program;
+
+            document.getElementById("mUraian").value = "";
+            document.getElementById("mHarga").value = "0";
+
+            const vols = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            vols.forEach(m => {
+                document.getElementById(`m${m}`).value = "0";
+            });
+
+            recalcModalSums();
+            
+            document.getElementById("itemModal").classList.remove("hidden");
+            showToast("Format klasifikasi kegiatan dan rekening berhasil disalin.");
+        }
+
+        function deleteDraftItem(index) {
+            if (confirm("Apakah Anda yakin ingin menghapus uraian rencana kegiatan ini dari draft RKAS?")) {
+                appState.drafts.splice(index, 1);
+                saveToLocalStorage();
+                loadDraftTable();
+                showToast("Uraian telah berhasil dihapus.");
+            }
+        }
+
+        function clearAllDrafts() {
+            if (confirm("⚠️ PERHATIAN! Tindakan ini akan mengosongkan seluruh draft RKAS terdaftar. Anda yakin?")) {
+                appState.drafts = [];
+                saveToLocalStorage();
+                loadDraftTable();
+                showToast("Seluruh draft RKAS berhasil dikosongkan.");
+            }
+        }
+
+        // --- SPJ PENATAUSAHAAN ---
+        function loadSPJData() {
+            let totalPl = 0;
+            let totalRe = 0;
+
+            appState.drafts.forEach(d => {
+                totalPl += calculateRowTotalJumlah(d);
+                Object.keys(d.realisasiSpj || {}).forEach(m => {
+                    totalRe += (d.realisasiSpj[m] || 0) * d.harga;
+                });
+            });
+
+            document.getElementById("realAnggPl").innerText = rupiah(totalPl);
+            document.getElementById("realAnggRe").innerText = rupiah(totalRe);
+            document.getElementById("realAnggSi").innerText = rupiah(totalPl - totalRe);
+
+            const selectedMonth = document.getElementById("realSelectMonth").value;
+            const monAbbr = selectedMonth.substring(0, 3);
+
+            const tbody = document.getElementById("spjTableBody");
+            tbody.innerHTML = "";
+
+            appState.drafts.forEach((item, index) => {
+                const planVol = item.distribusi[monAbbr] || 0;
+                const planJum = planVol * item.harga;
+
+                if (planVol > 0) {
+                    const realVol = (item.realisasiSpj && item.realisasiSpj[monAbbr] !== undefined) ? item.realisasiSpj[monAbbr] : planVol;
+                    const realJum = realVol * item.harga;
+
+                    let statusBadge = "";
+                    if (realVol === 0) {
+                        statusBadge = `<span class="px-2 py-1 text-xs font-semibold bg-slate-100 text-slate-500 rounded-full">Belum Realisasi</span>`;
+                    } else if (realVol < planVol) {
+                        statusBadge = `<span class="px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-700 rounded-full">Sebagian (${realVol}/${planVol})</span>`;
+                    } else if (realVol === planVol) {
+                        statusBadge = `<span class="px-2 py-1 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded-full">Lunas Realisasi</span>`;
+                    } else {
+                        statusBadge = `<span class="px-2 py-1 text-xs font-semibold bg-rose-100 text-rose-700 rounded-full">Lebih Belanja</span>`;
+                    }
+
+                    const row = document.createElement("tr");
+                    row.className = "hover:bg-slate-50 border-b border-slate-150 text-slate-700 align-middle transition-colors";
+                    row.innerHTML = `
+                        <td class="p-3">
+                            <div class="font-semibold text-slate-900">${item.uraian}</div>
+                            <div class="text-xs text-slate-400 font-mono">${item.kode} | ${item.rekening}</div>
+                        </td>
+                        <td class="p-3 text-right font-semibold text-slate-600">${planVol}</td>
+                        <td class="p-3 text-right font-semibold text-slate-600">${rupiah(planJum)}</td>
+                        <td class="p-3 text-center">
+                            <input type="number" id="spjVolInput-${index}-${monAbbr}" onchange="updateRowSPJ(${index}, '${monAbbr}', this.value)" class="w-16 px-2 py-1 text-center border border-slate-350 rounded-lg font-bold" value="${realVol}" min="0">
+                        </td>
+                        <td class="p-3 text-right font-bold text-slate-900 font-mono">${rupiah(realJum)}</td>
+                        <td class="p-3 text-center">${statusBadge}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="instantSpjLunas(${index}, '${monAbbr}', ${planVol})" class="text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 mx-auto">
+                                <i data-lucide="check-check" class="w-3.5 h-3.5"></i> Set Sesuai Rencana
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                }
+            });
+
+            if (tbody.children.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="p-6 text-center text-slate-400 font-medium">
+                            Tidak ada rencana belanja yang dianggarkan untuk bulan <strong>${selectedMonth}</strong> ini.
+                        </td>
+                    </tr>
+                `;
+            }
+
+            lucide.createIcons();
+        }
+
+        function updateRowSPJ(index, monAbbr, value) {
+            const valInt = parseInt(value || 0);
+            if (!appState.drafts[index].realisasiSpj) {
+                appState.drafts[index].realisasiSpj = { ...appState.drafts[index].distribusi };
+            }
+            appState.drafts[index].realisasiSpj[monAbbr] = valInt;
+            saveToLocalStorage();
+            loadSPJData();
+            showToast("Update Realisasi SPJ berhasil disimpan.");
+        }
+
+        function instantSpjLunas(index, monAbbr, planVol) {
+            updateRowSPJ(index, monAbbr, planVol);
+        }
+
+        // --- STREAMING_CHUNK: Mengolah analisis rekapan jenis belanja... ---
+        // --- REKAPAN DATA ANALYSIS ---
+        function getBelanjaCategory(rekening) {
+            if (!rekening) return 'BARANG';
+            const rLower = rekening.toLowerCase();
+            
+            if (rLower.includes('honorarium') || rLower.includes('jasa tenaga pendidikan') || rLower.includes('jasa tenaga administrasi') || rLower.includes('jasa tenaga operator') || rLower.includes('jasa tenaga ahli') || rLower.includes('jasa tenaga kebersihan') || rLower.includes('jasa tenaga keaman') || rLower.includes('jasa juri') || rLower.includes('upah tukang') || rLower.includes('lembur')) {
+                return 'HONORARIUM';
+            }
+            if (rLower.includes('perjalanan dinas') || rLower.includes('transport')) {
+                return 'PERJALANAN DINAS';
+            }
+            if (rLower.includes('pemeliharaan')) {
+                return 'PEMELIHARAAN';
+            }
+            if (rLower.includes('belanja modal') && (rLower.includes('komputer') || rLower.includes('printer') || rLower.includes('proyektor') || rLower.includes('mesin') || rLower.includes('alat kantor') || rLower.includes('mebel') || rLower.includes('compressor') || rLower.includes('generating') || rLower.includes('pompa') || rLower.includes('timbangan') || rLower.includes('peralatan studio') || rLower.includes('komunikasi') || rLower.includes('pemancar') || rLower.includes('antena') || rLower.includes('switcher') || rLower.includes('peralatan olahraga'))) {
+                return 'PERALATAN DAN MESIN';
+            }
+            if (rLower.includes('belanja modal') || rLower.includes('alat peraga')) {
+                return 'ASET TETAP LAINNYA';
+            }
+            if (rLower.includes('jasa') || rLower.includes('tagihan') || rLower.includes('langganan') || rLower.includes('paket/pengiriman') || rLower.includes('bea') || rLower.includes('perizinan') || rLower.includes('sewa') || rLower.includes('administrasi bank') || rLower.includes('retribusi')) {
+                return 'JASA';
+            }
+            return 'BARANG';
+        }
+
+        function loadRekapanData() {
+            let totalTahap1Plan = 0;
+            let totalTahap1Real = 0;
+            let totalTahap2Plan = 0;
+            let totalTahap2Real = 0;
+
+            let monthlyData = {
+                Jan: { plan: 0, real: 0 },
+                Feb: { plan: 0, real: 0 },
+                Mar: { plan: 0, real: 0 },
+                Apr: { plan: 0, real: 0 },
+                Mei: { plan: 0, real: 0 },
+                Jun: { plan: 0, real: 0 },
+                Jul: { plan: 0, real: 0 },
+                Agu: { plan: 0, real: 0 },
+                Sep: { plan: 0, real: 0 },
+                Okt: { plan: 0, real: 0 },
+                Nov: { plan: 0, real: 0 },
+                Des: { plan: 0, real: 0 }
+            };
+
+            let categoryData = {
+                'HONORARIUM': 0,
+                'BARANG': 0,
+                'JASA': 0,
+                'PEMELIHARAAN': 0,
+                'PERJALANAN DINAS': 0,
+                'PERALATAN DAN MESIN': 0,
+                'ASET TETAP LAINNYA': 0
+            };
+
+            let grandTotalPlan = 0;
+
+            appState.drafts.forEach(d => {
+                const price = d.harga || 0;
+                const mKeys = Object.keys(monthlyData);
+                
+                mKeys.forEach(m => {
+                    const planVol = d.distribusi[m] || 0;
+                    const realVol = (d.realisasiSpj && d.realisasiSpj[m] !== undefined) ? d.realisasiSpj[m] : planVol;
+                    
+                    const planAmt = planVol * price;
+                    const realAmt = realVol * price;
+
+                    monthlyData[m].plan += planAmt;
+                    monthlyData[m].real += realAmt;
+                    grandTotalPlan += planAmt;
+
+                    if (['Jan','Feb','Mar','Apr','Mei','Jun'].includes(m)) {
+                        totalTahap1Plan += planAmt;
+                        totalTahap1Real += realAmt;
+                    } else {
+                        totalTahap2Plan += planAmt;
+                        totalTahap2Real += realAmt;
+                    }
+                });
+
+                const cat = getBelanjaCategory(d.rekening);
+                const totalRowPlan = calculateRowTotalJumlah(d);
+                categoryData[cat] += totalRowPlan;
+            });
+
+            const t1Months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni'];
+            const t1Abbrs = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'];
+            let t1Html = '';
+            t1Abbrs.forEach((m, idx) => {
+                const data = monthlyData[m];
+                const cap = data.plan > 0 ? Math.round((data.real / data.plan) * 100) : 0;
+                t1Html += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-100 text-xs">
+                        <td class="p-3 font-semibold text-slate-700">${t1Months[idx]}</td>
+                        <td class="p-3 text-right font-mono text-slate-600">${rupiah(data.plan)}</td>
+                        <td class="p-3 text-right font-mono text-emerald-700 font-semibold">${rupiah(data.real)}</td>
+                        <td class="p-3 text-center">
+                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${cap >= 100 ? 'bg-emerald-100 text-emerald-800' : cap > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}">
+                                ${cap}%
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+            document.getElementById("rekapT1Body").innerHTML = t1Html;
+            document.getElementById("rekapT1PlanSum").innerText = rupiah(totalTahap1Plan);
+            document.getElementById("rekapT1RealSum").innerText = rupiah(totalTahap1Real);
+
+            const t2Months = ['Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const t2Abbrs = ['Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            let t2Html = '';
+            t2Abbrs.forEach((m, idx) => {
+                const data = monthlyData[m];
+                const cap = data.plan > 0 ? Math.round((data.real / data.plan) * 100) : 0;
+                t2Html += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-100 text-xs">
+                        <td class="p-3 font-semibold text-slate-700">${t2Months[idx]}</td>
+                        <td class="p-3 text-right font-mono text-slate-600">${rupiah(data.plan)}</td>
+                        <td class="p-3 text-right font-mono text-orange-700 font-semibold">${rupiah(data.real)}</td>
+                        <td class="p-3 text-center">
+                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${cap >= 100 ? 'bg-emerald-100 text-emerald-800' : cap > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}">
+                                ${cap}%
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+            document.getElementById("rekapT2Body").innerHTML = t2Html;
+            document.getElementById("rekapT2PlanSum").innerText = rupiah(totalTahap2Plan);
+            document.getElementById("rekapT2RealSum").innerText = rupiah(totalTahap2Real);
+
+            let categoriesHtml = '';
+            const catKeys = ['HONORARIUM', 'BARANG', 'JASA', 'PEMELIHARAAN', 'PERJALANAN DINAS', 'PERALATAN DAN MESIN', 'ASET TETAP LAINNYA'];
+            const catColors = {
+                'HONORARIUM': 'bg-rose-500',
+                'BARANG': 'bg-blue-500',
+                'JASA': 'bg-teal-500',
+                'PEMELIHARAAN': 'bg-amber-500',
+                'PERJALANAN DINAS': 'bg-indigo-500',
+                'PERALATAN DAN MESIN': 'bg-purple-500',
+                'ASET TETAP LAINNYA': 'bg-emerald-500'
+            };
+
+            catKeys.forEach(cat => {
+                const amt = categoryData[cat];
+                const pct = grandTotalPlan > 0 ? Math.round((amt / grandTotalPlan) * 100) : 0;
+                const barColor = catColors[cat] || 'bg-slate-500';
+
+                categoriesHtml += `
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-1">
+                                <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">${cat}</span>
+                                <span class="text-xs font-extrabold text-slate-900 bg-white px-2 py-0.5 rounded-md border border-slate-200">${pct}%</span>
+                            </div>
+                            <p class="text-lg font-bold text-slate-900 mb-3">${rupiah(amt)}</p>
+                        </div>
+                        <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                            <div class="${barColor} h-full" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById("rekapCategoriesContainer").innerHTML = categoriesHtml;
+        }
+
+        // --- TAB 5: PENGATURAN ---
+        function loadPengaturanData() {
+            const sshContainer = document.getElementById("sshListContainer");
+            sshContainer.innerHTML = "";
+            appState.ssh.forEach((s, idx) => {
+                sshContainer.innerHTML += `
+                    <div class="flex justify-between items-center bg-slate-50 p-3 rounded-lg border border-slate-200 font-mono text-xs">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-900 font-sans">${s.nama}</p>
+                            <p class="text-[10px] text-slate-500">${rupiah(s.harga)} / ${s.satuan}</p>
+                        </div>
+                        <button onclick="deleteSshItem(${idx})" class="text-rose-500 hover:bg-rose-50 p-1.5 rounded transition-colors">
+                            <i data-lucide="trash" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            });
+
+            const rekContainer = document.getElementById("rekeningListContainer");
+            rekContainer.innerHTML = "";
+            appState.rekening.forEach((r, idx) => {
+                rekContainer.innerHTML += `
+                    <div class="flex justify-between items-center bg-slate-50 px-3 py-2 rounded-lg border border-slate-150 text-xs">
+                        <span class="font-mono text-slate-800 leading-relaxed font-semibold">${r}</span>
+                        <button onclick="deleteRekeningItem(${idx})" class="text-rose-500 hover:bg-rose-100 p-1 rounded transition-colors">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            });
+
+            document.getElementById("rekCounter").innerText = appState.rekening.length;
+            lucide.createIcons();
+        }
+
+        function addSSHItem() {
+            const nama = prompt("Masukkan Nama Barang Standar SSH:");
+            const harga = parseInt(prompt("Masukkan Harga Satuan SSH (Angka):") || 0);
+            const satuan = prompt("Masukkan Satuan Barang (Contoh: Rim, Pack, Unit, Eks):");
+
+            if (nama && harga && satuan) {
+                appState.ssh.push({ nama, harga, satuan });
+                saveToLocalStorage();
+                loadPengaturanData();
+                showToast("Item SSH Berhasil ditambahkan.");
+            }
+        }
+
+        function deleteSshItem(index) {
+            if (confirm("Hapus item SSH ini?")) {
+                appState.ssh.splice(index, 1);
+                saveToLocalStorage();
+                loadPengaturanData();
+                showToast("Item SSH telah terhapus.");
+            }
+        }
+
+        function addRekeningItem() {
+            const rek = prompt("Masukkan Kode dan Penjelasan Rekening Baru (Contoh: 5.1.02.01.01.0001 Belanja Bahan...):");
+            if (rek) {
+                appState.rekening.push(rek);
+                saveToLocalStorage();
+                loadPengaturanData();
+                showToast("Kode Rekening ditambahkan.");
+            }
+        }
+
+        function deleteRekeningItem(index) {
+            if (confirm("Hapus Kode Rekening ini dari pilihan sistem?")) {
+                appState.rekening.splice(index, 1);
+                saveToLocalStorage();
+                loadPengaturanData();
+                showToast("Kode Rekening dihapus.");
+            }
+        }
+
+        function resetRekeningDefault() {
+            if (confirm("Apakah Anda yakin ingin memulihkan database ke default kode rekening resmi awal?")) {
+                appState.rekening = [...defaultRekeningList];
+                saveToLocalStorage();
+                loadPengaturanData();
+                showToast("Database Rekening dipulihkan ke default.");
+            }
+        }
+
+        // --- DATA MANAGEMENT (RESET & BACKUP) ---
+        function resetDataDefault() {
+            if (confirm("Apakah Anda yakin ingin menyetel ulang seluruh data RKAS ke default contoh simulasi? Data Anda saat ini akan ditimpa.")) {
+                localStorage.removeItem("rkas_sdn1tanggung_v1_updated");
+                location.reload();
+            }
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 4));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `RKAS_SDN1_TANGGUNG_${appState.profil.tahunAnggaran || '2026'}_BACKUP.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast("Backup JSON Berhasil Diunduh.");
+        }
+
+        // --- STREAMING_CHUNK: Mengimplementasikan fungsi cetak dan ekspor Excel (.xlsx)... ---
+        // --- FEATURE: PRINT DRAFT RKAS ---
+        function printDraftRKAS() {
+            window.print();
+        }
+
+        // --- FEATURE: EXPORT EXCEL FORMAT (.xlsx) ---
+        function exportToExcel() {
+            if (appState.drafts.length === 0) {
+                showToast("Tidak ada data draft RKAS untuk diekspor.");
+                return;
+            }
+
+            // Membuat lembar sebar baru
+            const wb = XLSX.utils.book_new();
+
+            // Struktur Header Excel
+            const headerInfo = [
+                ["RENCANA KEGIATAN DAN ANGGARAN SEKOLAH (RKAS)"],
+                ["SD NEGERI 1 TANGGUNG"],
+                [`Tahun Anggaran: ${appState.profil.tahunAnggaran || '2026'}`],
+                [], // Baris Kosong
+                [
+                    "Kode Kegiatan", "Program Kegiatan", "Rekening", "Uraian", "Harga Satuan", "Vol Total", "Jumlah Akhir",
+                    "Jan Vol", "Jan Jumlah", "Feb Vol", "Feb Jumlah", "Mar Vol", "Mar Jumlah", "Apr Vol", "Apr Jumlah", 
+                    "Mei Vol", "Mei Jumlah", "Jun Vol", "Jun Jumlah", "Jul Vol", "Jul Jumlah", "Agu Vol", "Agu Jumlah", 
+                    "Sep Vol", "Sep Jumlah", "Okt Vol", "Okt Jumlah", "Nov Vol", "Nov Jumlah", "Des Vol", "Des Jumlah"
+                ]
+            ];
+
+            let totalVolSum = 0;
+            let totalJumlahSum = 0;
+            let monthlySums = {
+                JanVol:0, JanJum:0, FebVol:0, FebJum:0, MarVol:0, MarJum:0, AprVol:0, AprJum:0, MeiVol:0, MeiJum:0, JunVol:0, JunJum:0,
+                JulVol:0, JulJum:0, AguVol:0, AguJum:0, SepVol:0, SepJum:0, OktVol:0, OktJum:0, NovVol:0, NovJum:0, DesVol:0, DesJum:0
+            };
+
+            // Masukkan data baris rincian
+            appState.drafts.forEach(item => {
+                const rowVol = calculateRowTotalVol(item);
+                const rowJum = rowVol * item.harga;
+                totalVolSum += rowVol;
+                totalJumlahSum += rowJum;
+
+                const mKeys = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+                mKeys.forEach(m => {
+                    monthlySums[`${m}Vol`] += (item.distribusi[m] || 0);
+                    monthlySums[`${m}Jum`] += (item.distribusi[m] || 0) * item.harga;
+                });
+
+                headerInfo.push([
+                    item.kode,
+                    item.program,
+                    item.rekening,
+                    item.uraian,
+                    item.harga,
+                    rowVol,
+                    rowJum,
+                    item.distribusi.Jan || 0, (item.distribusi.Jan || 0) * item.harga,
+                    item.distribusi.Feb || 0, (item.distribusi.Feb || 0) * item.harga,
+                    item.distribusi.Mar || 0, (item.distribusi.Mar || 0) * item.harga,
+                    item.distribusi.Apr || 0, (item.distribusi.Apr || 0) * item.harga,
+                    item.distribusi.Mei || 0, (item.distribusi.Mei || 0) * item.harga,
+                    item.distribusi.Jun || 0, (item.distribusi.Jun || 0) * item.harga,
+                    item.distribusi.Jul || 0, (item.distribusi.Jul || 0) * item.harga,
+                    item.distribusi.Agu || 0, (item.distribusi.Agu || 0) * item.harga,
+                    item.distribusi.Sep || 0, (item.distribusi.Sep || 0) * item.harga,
+                    item.distribusi.Okt || 0, (item.distribusi.Okt || 0) * item.harga,
+                    item.distribusi.Nov || 0, (item.distribusi.Nov || 0) * item.harga,
+                    item.distribusi.Des || 0, (item.distribusi.Des || 0) * item.harga,
+                ]);
+            });
+
+            // Tambahkan Baris Total Anggaran
+            headerInfo.push([
+                "TOTAL RKAS (SELURUH KEGIATAN)", "", "", "", "", totalVolSum, totalJumlahSum,
+                monthlySums.JanVol, monthlySums.JanJum,
+                monthlySums.FebVol, monthlySums.FebJum,
+                monthlySums.MarVol, monthlySums.MarJum,
+                monthlySums.AprVol, monthlySums.AprJum,
+                monthlySums.MeiVol, monthlySums.MeiJum,
+                monthlySums.JunVol, monthlySums.JunJum,
+                monthlySums.JulVol, monthlySums.JulJum,
+                monthlySums.AguVol, monthlySums.AguJum,
+                monthlySums.SepVol, monthlySums.SepJum,
+                monthlySums.OktVol, monthlySums.OktJum,
+                monthlySums.NovVol, monthlySums.NovJum,
+                monthlySums.DesVol, monthlySums.DesJum
+            ]);
+
+            const ws = XLSX.utils.aoa_to_sheet(headerInfo);
+
+            // Penggabungan Baris Header Judul Dokumen agar tampil proporsional
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
+                { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } }
+            ];
+
+            XLSX.utils.book_append_sheet(wb, ws, "Draft RKAS");
+            
+            // Trigger Proses Download Spreadsheet XLSX
+            const namaFile = `RKAS_SDN1_TANGGUNG_${appState.profil.tahunAnggaran || '2026'}.xlsx`;
+            XLSX.writeFile(wb, namaFile);
+            showToast("Draft RKAS berhasil diunduh dalam format Excel (.xlsx)!");
+        }
+    </script>
+</body>
+</html>
